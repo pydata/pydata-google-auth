@@ -1,3 +1,6 @@
+.. meta::
+   :referrer: no-referrer
+
 .. image:: https://lh3.googleusercontent.com/n4u3LcbRm3yvTK-EzYqGGtqHBf83KnfY14-3z9mIPRCrIKv-K4ieqJVLYl-yVM7H5EM
    :alt: pydata logo
    :class: logo
