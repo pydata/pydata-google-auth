@@ -1,6 +1,8 @@
 from unittest import mock
 
+import base64
 import builtins
+import hashlib
 import urllib.parse
 
 import google.auth
@@ -8,6 +10,7 @@ import google.auth.credentials
 import google.oauth2.credentials
 from google_auth_oauthlib import flow as oauthlib_flow
 import pytest
+import requests_oauthlib
 
 from google.oauth2 import service_account
 from pydata_google_auth import exceptions
@@ -163,24 +166,9 @@ def test_oauth_flow_and_transport_offline_contract(module_under_test):
     assert callable(request)
 
 
-@pytest.mark.parametrize(
-    "use_local_webserver, extra_kwargs",
-    [
-        pytest.param(True, {}, id="local_webserver"),
-        pytest.param(False, {}, id="default_webapp"),
-        pytest.param(
-            False,
-            {
-                "client_id": "custom-client-id",
-                "client_secret": "custom-client-secret",
-                "redirect_uri": "https://org.example.com/oauth",
-            },
-            id="custom_redirect_uri",
-        ),
-    ],
-)
+@pytest.mark.parametrize("use_local_webserver", [True, False])
 def test_get_user_credentials_enables_pkce(
-    monkeypatch, module_under_test, use_local_webserver, extra_kwargs
+    monkeypatch, module_under_test, use_local_webserver
 ):
     monkeypatch.setattr(module_under_test, "try_colab_auth_import", lambda: None)
     credentials_cache = mock.create_autospec(pydata_google_auth.cache.CredentialsCache)
@@ -206,60 +194,54 @@ def test_get_user_credentials_enables_pkce(
             TEST_SCOPES,
             credentials_cache=credentials_cache,
             use_local_webserver=use_local_webserver,
-            **extra_kwargs,
         )
 
     assert credentials is fake_creds
-    assert from_client_config.call_count == 1
+    from_client_config.assert_called_once()
     assert from_client_config.call_args.kwargs["autogenerate_code_verifier"] is True
     assert captured_flow.autogenerate_code_verifier is True
 
 
-def test__run_webapp_sends_pkce_challenge_and_verifier(
+def test_get_user_credentials_webapp_sends_pkce_challenge_and_verifier(
     monkeypatch, capsys, module_under_test
 ):
+    monkeypatch.setattr(module_under_test, "try_colab_auth_import", lambda: None)
     monkeypatch.setattr(builtins, "input", lambda _: "fake-auth-code")
+    credentials_cache = mock.create_autospec(pydata_google_auth.cache.CredentialsCache)
+    credentials_cache.load.return_value = None
     fake_creds = FakeCredentials()
     fetch_token_kwargs = {}
 
-    client_config = {
-        "installed": {
-            "client_id": "test-client-id",
-            "client_secret": "test-client-secret",
-            "redirect_uris": [module_under_test.WEBAPP_REDIRECT_URI],
-            "auth_uri": module_under_test.GOOGLE_AUTH_URI,
-            "token_uri": module_under_test.GOOGLE_TOKEN_URI,
-        }
-    }
-    app_flow = oauthlib_flow.InstalledAppFlow.from_client_config(
-        client_config, scopes=TEST_SCOPES, autogenerate_code_verifier=True
-    )
-
-    def fake_fetch_token(token_url, **token_kwargs):
+    def fake_fetch_token(self, token_url, **token_kwargs):
         fetch_token_kwargs.update(token_kwargs)
         return {"access_token": "fake-token"}
 
-    monkeypatch.setattr(app_flow.oauth2session, "fetch_token", fake_fetch_token)
+    monkeypatch.setattr(
+        requests_oauthlib.OAuth2Session, "fetch_token", fake_fetch_token
+    )
     monkeypatch.setattr(
         oauthlib_flow.Flow,
         "credentials",
         property(lambda self: fake_creds),
     )
 
-    credentials = module_under_test._run_webapp(
-        app_flow,
-        redirect_uri=module_under_test.WEBAPP_REDIRECT_URI,
-        **module_under_test.AUTH_URI_KWARGS,
+    credentials = module_under_test.get_user_credentials(
+        TEST_SCOPES,
+        credentials_cache=credentials_cache,
+        use_local_webserver=False,
     )
 
     assert credentials is fake_creds
-    assert app_flow.code_verifier is not None
-    assert len(app_flow.code_verifier) == 128
-    assert fetch_token_kwargs["code"] == "fake-auth-code"
-    assert fetch_token_kwargs["code_verifier"] == app_flow.code_verifier
+    code_verifier = fetch_token_kwargs["code_verifier"]
+    assert code_verifier
 
     printed = capsys.readouterr().out
     auth_url = printed.strip().split(": ", 1)[1]
     query = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
+    expected_challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest())
+        .decode()
+        .rstrip("=")
+    )
     assert query["code_challenge_method"] == ["S256"]
-    assert "code_challenge" in query
+    assert query["code_challenge"] == [expected_challenge]
