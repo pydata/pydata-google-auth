@@ -9,7 +9,7 @@ build:
       # Override the default install step so Read the Docs does not install
       # unpinned sphinx first and every third-party wheel is verified against
       # SHA-256 hashes (with no sdist build-backend fallback) before building.
-      - $READTHEDOCS_VIRTUALENV_PATH/bin/python -m pip install --require-hashes --no-deps --only-binary :all: --no-cache-dir -r docs/requirements-docs.lock
+      - '$READTHEDOCS_VIRTUALENV_PATH/bin/python -m pip install --require-hashes --no-deps --only-binary :all: --no-cache-dir -r docs/requirements-docs.lock'
       - $READTHEDOCS_VIRTUALENV_PATH/bin/python -m pip install --no-build-isolation --no-deps --no-index --no-cache-dir .
       - $READTHEDOCS_VIRTUALENV_PATH/bin/python -m pip check
 
