@@ -1,11 +1,6 @@
-# -*- coding: utf-8 -*-
-
 import socket
 
-try:
-    from unittest import mock
-except ImportError:  # pragma: NO COVER
-    import mock
+from unittest import mock
 
 import google_auth_oauthlib.flow
 import pytest
@@ -33,7 +28,7 @@ def test_find_open_port_finds_stop_port(monkeypatch, module_under_test):
         return socket_instance
 
     monkeypatch.setattr(socket, "socket", mock_socket)
-    socket_instance.listen.side_effect = [socket.error] * 99 + [None]
+    socket_instance.listen.side_effect = [OSError] * 99 + [None]
     port = module_under_test.find_open_port(9000, stop=9100)
     assert port == 9099
 
@@ -45,7 +40,7 @@ def test_find_open_port_returns_none(monkeypatch, module_under_test):
         return socket_instance
 
     monkeypatch.setattr(socket, "socket", mock_socket)
-    socket_instance.listen.side_effect = socket.error
+    socket_instance.listen.side_effect = OSError
     port = module_under_test.find_open_port(9000)
     assert port is None
     socket_instance.listen.assert_has_calls(mock.call(1) for _ in range(100))
