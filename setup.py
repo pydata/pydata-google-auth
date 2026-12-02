@@ -1,31 +1,32 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import versioneer
+import os
 from setuptools import find_packages, setup
 
 NAME = "pydata-google-auth"
 
+package_root = os.path.abspath(os.path.dirname(__file__))
 
-# versioning
-cmdclass = versioneer.get_cmdclass()
+version = {}
+with open(os.path.join(package_root, "pydata_google_auth", "version.py")) as fp:
+    exec(fp.read(), version)
+version = version["__version__"]
 
 
 def readme():
-    with open("README.rst") as f:
+    with open(os.path.join(package_root, "README.rst")) as f:
         return f.read()
 
 
 INSTALL_REQUIRES = [
-    "setuptools",
     "google-auth >=1.25.0, <3.0dev",
     "google-auth-oauthlib >=0.4.0",
 ]
 
 setup(
     name=NAME,
-    version=versioneer.get_version(),
-    cmdclass=versioneer.get_cmdclass(),
+    version=version,
     description="PyData helpers for authenticating to Google APIs",
     long_description=readme(),
     license="BSD License",
