@@ -1,6 +1,6 @@
 # Releasing pydata-google-auth
 
-*   Update the CHANGELOG. Example: https://github.com/pydata/pydata-google-auth/pull/60
+*   Update `__version__` in `pydata_google_auth/version.py` and update the CHANGELOG. Example: https://github.com/pydata/pydata-google-auth/pull/60
 
 *   Tag commit
 
