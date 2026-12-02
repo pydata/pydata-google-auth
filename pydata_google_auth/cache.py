@@ -266,7 +266,7 @@ def _load_service_account_credentials_from_info(credentials_json, **kwargs):
     return credentials
 
 
-class CredentialsCache(object):
+class CredentialsCache:
     """
     Shared base class for crentials classes.
 
@@ -317,7 +317,7 @@ class ReadWriteCredentialsCache(CredentialsCache):
     """
 
     def __init__(self, dirname=_DIRNAME, filename=_FILENAME):
-        super(ReadWriteCredentialsCache, self).__init__()
+        super().__init__()
         self._path = _get_default_credentials_path(dirname, filename)
 
     def load(self):
@@ -364,7 +364,7 @@ class WriteOnlyCredentialsCache(CredentialsCache):
     """
 
     def __init__(self, dirname=_DIRNAME, filename=_FILENAME):
-        super(WriteOnlyCredentialsCache, self).__init__()
+        super().__init__()
         self._path = _get_default_credentials_path(dirname, filename)
 
     def save(self, credentials):

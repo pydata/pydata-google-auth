@@ -2,10 +2,7 @@
 
 import socket
 
-try:
-    from unittest import mock
-except ImportError:  # pragma: NO COVER
-    import mock
+from unittest import mock
 
 import google_auth_oauthlib.flow
 import pytest

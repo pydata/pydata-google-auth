@@ -13,7 +13,7 @@
 *   Build the package
 
         git clean -xfd
-        python setup.py sdist bdist_wheel --universal
+        python setup.py sdist bdist_wheel
 
 *   Upload to test PyPI
 
@@ -31,3 +31,4 @@
 
         update the version
         update the SHA256 (retrieve from PyPI)
+        update Python version bounds and dependencies if changed
