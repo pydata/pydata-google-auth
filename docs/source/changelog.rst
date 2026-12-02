@@ -1,6 +1,13 @@
 Changelog
 =========
 
+.. _changelog-1.9.1:
+
+1.9.1 / (2025-01-23)
+--------------------
+
+- Make OAuth landing page more generic and add ``bqsql`` alias (:issue:`79`)
+
 .. _changelog-1.9.0:
 
 1.9.0 / (2024-11-21)

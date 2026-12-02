@@ -29,7 +29,7 @@ def is_port_open(port):
         try:
             sock.bind((LOCALHOST, port))
             sock.listen(1)
-        except socket.error:
+        except OSError:
             is_open = False
         else:
             is_open = True

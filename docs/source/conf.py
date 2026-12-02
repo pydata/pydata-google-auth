@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-#
 # pydata-google-auth documentation build configuration file, created by
 # sphinx-quickstart on Wed Feb  8 10:52:12 2017.
 #
