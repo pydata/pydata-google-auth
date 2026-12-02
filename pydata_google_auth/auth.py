@@ -258,8 +258,10 @@ def get_user_credentials(
 
     This function authenticates using user credentials, by trying to
 
-    1. Authenticate using ``google.colab.authenticate_user()``
-    2. Load saved credentials from the ``credentials_cache``
+    1. Authenticate using ``google.colab.authenticate_user()`` (when
+       ``client_id`` and ``client_secret`` are not specified)
+    2. Load saved credentials from the ``credentials_cache`` (if they match
+       the requested ``scopes`` and ``client_id``)
     3. Go through the OAuth 2.0 flow (with provided ``client_id`` and
        ``client_secret``)
 
@@ -332,18 +334,19 @@ def get_user_credentials(
         If unable to get valid user credentials.
     """
 
-    # Try to authenticate the user with Colab-based credentials, if possible.
-    # The default_project ignored for colab credentials. It's not usually set,
-    # anyway.
-    credentials, _ = get_colab_default_credentials(scopes)
+    if client_id is None and client_secret is None:
+        # Try to authenticate the user with Colab-based credentials, if possible.
+        # The default_project ignored for colab credentials. It's not usually set,
+        # anyway.
+        credentials, _ = get_colab_default_credentials(scopes)
 
-    # Break early to avoid trying to fetch any other kinds of credentials.
-    # Prefer Colab credentials over any credentials based on the default
-    # client ID.
-    if credentials:
-        # Make sure to exit early since we don't want to try to save these
-        # credentials to a cache file.
-        return credentials
+        # Break early to avoid trying to fetch any other kinds of credentials.
+        # Prefer Colab credentials over any credentials based on the default
+        # client ID.
+        if credentials:
+            # Make sure to exit early since we don't want to try to save these
+            # credentials to a cache file.
+            return credentials
 
     if auth_local_webserver is not None:
         use_local_webserver = auth_local_webserver
@@ -374,6 +377,11 @@ valid client_id and/or client_secret."""
             )
 
     credentials = credentials_cache.load()
+    if credentials is not None and (
+        not credentials.has_scopes(scopes)
+        or getattr(credentials, "client_id", None) != client_id
+    ):
+        credentials = None
 
     client_config = {
         "installed": {
