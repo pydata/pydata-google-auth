@@ -1,6 +1,7 @@
 """Test module for pydata_google_auth.cache"""
 
 import errno
+from importlib import reload
 import json
 import os
 import os.path
@@ -9,12 +10,6 @@ import stat
 import pytest
 
 import google.oauth2.credentials
-
-try:
-    from importlib import reload
-
-except ImportError:  # Py2 compat
-    from six.moves import reload_module as reload
 
 
 @pytest.fixture
@@ -219,7 +214,7 @@ def test__save_user_account_credentials_keeps_file_if_write_fails(
     path = tmp_path / "credentials.json"
     _write_old_credentials(path)
 
-    class DiskFullFile(object):
+    class DiskFullFile:
         def __init__(self, fd):
             os.close(fd)
 

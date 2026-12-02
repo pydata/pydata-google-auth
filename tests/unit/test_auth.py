@@ -1,9 +1,4 @@
-# -*- coding: utf-8 -*-
-
-try:
-    from unittest import mock
-except ImportError:  # pragma: NO COVER
-    import mock
+from unittest import mock
 
 import google.auth
 import google.auth.credentials
@@ -18,7 +13,7 @@ import pydata_google_auth.cache
 TEST_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 
 
-class FakeCredentials(object):
+class FakeCredentials:
     @property
     def valid(self):
         return True

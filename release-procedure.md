@@ -13,7 +13,7 @@
 *   Build the package
 
         git clean -xfd
-        python setup.py sdist bdist_wheel --universal
+        python setup.py sdist bdist_wheel
 
 *   Upload to test PyPI
 
@@ -27,7 +27,7 @@
 
         twine upload dist/*
 
-*   Do a pull-request to the feedstock on `pydata-google-auth-feedstock <https://github.com/conda-forge/pydata-google-auth-feedstock/>`__
+*   Do a pull-request to the feedstock on [pydata-google-auth-feedstock](https://github.com/conda-forge/pydata-google-auth-feedstock/)
 
         update the version
         update the SHA256 (retrieve from PyPI)

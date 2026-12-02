@@ -1,9 +1,6 @@
 """System tests for fetching Google API credentials."""
 
-try:
-    import mock
-except ImportError:  # pragma: NO COVER
-    from unittest import mock
+from unittest import mock
 
 from google.auth.exceptions import DefaultCredentialsError
 

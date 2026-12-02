@@ -229,7 +229,7 @@ def get_application_default_credentials(scopes):
     """
     try:
         credentials, project = google.auth.default(scopes=scopes)
-    except (google.auth.exceptions.DefaultCredentialsError, IOError) as exc:
+    except (google.auth.exceptions.DefaultCredentialsError, OSError) as exc:
         logger.debug("Error getting default credentials: {}".format(str(exc)))
         return None, None
 
