@@ -82,7 +82,7 @@ def _load_user_credentials_from_file(credentials_path):
     try:
         with open(credentials_path) as credentials_file:
             credentials_json = json.load(credentials_file)
-    except (IOError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         logger.debug(
             "Error loading credentials from {}: {}".format(credentials_path, str(exc))
         )
@@ -233,7 +233,7 @@ def _save_user_account_credentials(credentials, credentials_path):
             "type": "authorized_user",
         }
         _write_private_file(credentials_path, json.dumps(credentials_json))
-    except IOError:
+    except OSError:
         logger.warning("Unable to save credentials.")
 
 
@@ -241,7 +241,7 @@ def _load_service_account_credentials_from_file(credentials_path, **kwargs):
     try:
         with open(credentials_path) as credentials_file:
             credentials_json = json.load(credentials_file)
-    except (IOError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         logger.debug(
             "Error loading credentials from {}: {}".format(credentials_path, str(exc))
         )

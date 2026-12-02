@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-#
 # Copyright 2018 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -30,14 +28,11 @@ UNIT_TEST_PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
 CURRENT_DIRECTORY = pathlib.Path(__file__).parent.absolute()
 
-# 'docfx' is excluded since it only needs to run in 'docs-presubmit'
 nox.options.sessions = [
     "unit",
-    "system",
     "cover",
     "lint",
     "lint_setup_py",
-    "blacken",
     "docs",
 ]
 
@@ -58,7 +53,7 @@ def lint(session):
         "--check",
         *BLACK_PATHS,
     )
-    session.run("flake8", "--append-config", ".flake8", "pydata_google_auth", "tests")
+    session.run("flake8", "pydata_google_auth", "tests")
 
 
 @nox.session(python=DEFAULT_PYTHON_VERSION)
@@ -102,7 +97,6 @@ def default(session):
         "--cov=pydata_google_auth",
         "--cov=tests/unit",
         "--cov-append",
-        "--cov-config=.coveragerc",
         "--cov-report=",
         "--cov-fail-under=0",
         os.path.join("tests", "unit"),
@@ -122,32 +116,22 @@ def system(session):
     constraints_path = str(
         CURRENT_DIRECTORY / "testing" / f"constraints-{session.python}.txt"
     )
-    system_test_path = os.path.join("tests", "system.py")
     system_test_folder_path = os.path.join("tests", "system")
 
     # Check the value of `RUN_SYSTEM_TESTS` env var. It defaults to true.
     if os.environ.get("RUN_SYSTEM_TESTS", "true") == "false":
         session.skip("RUN_SYSTEM_TESTS is set to false, skipping")
-    # Install pyopenssl for mTLS testing.
-    if os.environ.get("GOOGLE_API_USE_CLIENT_CERTIFICATE", "false") == "true":
-        session.install("pyopenssl")
 
-    system_test_exists = os.path.exists(system_test_path)
     system_test_folder_exists = os.path.exists(system_test_folder_path)
     # Sanity check: only run tests if found.
-    if not system_test_exists and not system_test_folder_exists:
+    if not system_test_folder_exists:
         session.skip("System tests were not found")
-
-    # Use pre-release gRPC for system tests.
-    session.install("--pre", "grpcio")
 
     # Install all test dependencies, then install this package into the
     # virtualenv's dist-packages.
     session.install(
-        "pyfakefs",
         "pytest",
         "pytest-cov",
-        "google-cloud-testutils",
         "-c",
         constraints_path,
     )
@@ -161,7 +145,6 @@ def system(session):
         "--cov=pydata_google_auth",
         "--cov=tests/system",
         "--cov-append",
-        "--cov-config=.coveragerc",
         "--cov-report=",
         "--cov-fail-under=0",
         system_test_folder_path,

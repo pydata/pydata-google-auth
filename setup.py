@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 import os
 from setuptools import find_packages, setup
@@ -9,13 +8,15 @@ NAME = "pydata-google-auth"
 package_root = os.path.abspath(os.path.dirname(__file__))
 
 version = {}
-with open(os.path.join(package_root, "pydata_google_auth", "version.py")) as fp:
+with open(
+    os.path.join(package_root, "pydata_google_auth", "version.py"), encoding="utf-8"
+) as fp:
     exec(fp.read(), version)
 version = version["__version__"]
 
 
 def readme():
-    with open(os.path.join(package_root, "README.rst")) as f:
+    with open(os.path.join(package_root, "README.rst"), encoding="utf-8") as f:
         return f.read()
 
 
@@ -50,6 +51,5 @@ setup(
     keywords="data",
     install_requires=INSTALL_REQUIRES,
     packages=find_packages(exclude=["contrib", "docs", "tests*"]),
-    test_suite="tests",
     python_requires=">=3.11",
 )
