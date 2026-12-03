@@ -37,10 +37,3 @@
 *   Upload to PyPI
 
         twine upload dist/*
-
-*   Do a pull-request to the feedstock on [pydata-google-auth-feedstock](https://github.com/conda-forge/pydata-google-auth-feedstock/)
-
-        update the version
-        update the SHA256 (retrieve from PyPI)
-        update Python version bounds and dependencies if changed
-        mirror explicit requests, oauthlib, and all active transitive CVE overrides from pyproject.toml (note any future python_version markers affect noarch: python recipes)

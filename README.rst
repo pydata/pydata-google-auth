@@ -9,13 +9,9 @@ pydata-google-auth
 Installation
 ------------
 
-
-Install latest release version via conda
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. code-block:: shell
-
-   $ conda install pydata-google-auth --channel conda-forge
+`PyPI <https://pypi.org/project/pydata-google-auth/>`__
+(``pip install pydata-google-auth``) is the sole official distribution channel
+maintained by this repository.
 
 Install latest release version via pip
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
