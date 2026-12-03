@@ -1,7 +1,7 @@
 # Packaging, Linting, and Dual-Host Documentation Modernization
 
 *   **Author:** Tim Swena
-*   **Status:** Draft
+*   **Status:** Approved
 *   **Date:** 2026-12-03
 *   **Document Type:** Modernization design *(standing policy updates fold back into [`python_version_policy.md`](./python_version_policy.md) in the same PRs)*
 *   **Baseline Commit:** `4d15195` on `main` (`feat: drop Python 3.9 & 3.10 and add support for 3.14 & 3.15` — [PR #99](https://github.com/pydata/pydata-google-auth/pull/99))

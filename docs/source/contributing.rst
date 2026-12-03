@@ -467,5 +467,6 @@ The branch will still exist on GitHub, so to delete it there do::
 Maintainer documentation
 ========================
 
+* `Design documents <https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/README.md>`__
 * `Release procedure <https://github.com/pydata/pydata-google-auth/blob/main/release-procedure.md>`__
 * `Python version support policy <https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/python_version_policy.md>`__
