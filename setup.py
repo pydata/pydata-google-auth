@@ -20,9 +20,38 @@ def readme():
         return f.read()
 
 
+# Policy: docs/designs/python_version_policy.md (avoid upper bounds except for
+# verified incompatibilities; mirror lower bounds in testing/constraints-<min>.txt).
 INSTALL_REQUIRES = [
-    "google-auth >=1.25.0, <3.0dev",
-    "google-auth-oauthlib >=0.4.0",
+    # Direct dependencies
+    "google-auth[requests] >= 2.49.1",
+    "google-auth-oauthlib >= 1.0.0",
+    "oauthlib >= 4.0.1",
+    # Transitive CVE overrides (long-lived; re-check during periodic pip-audit runs)
+    # Parent: google-auth[requests]
+    # Advisories: PYSEC-2023-74, PYSEC-2026-1872, PYSEC-2026-1873, PYSEC-2026-2275
+    # Removal trigger: drop once google-auth[requests] requires >=2.33.0
+    "requests >= 2.33.0",
+    # Parent: requests
+    # Advisories: PYSEC-2023-135, PYSEC-2024-230, PYSEC-2026-4320
+    # Removal trigger: drop once requests requires >=2026.10.18
+    "certifi >= 2026.10.18",
+    # Parent: google-auth
+    # Advisories: PYSEC-2026-3552 and 16 earlier advisories on 38.0.3-49.0.0
+    # Removal trigger: drop once google-auth requires >=50.0.0
+    "cryptography >= 50.0.0",
+    # Parent: requests
+    # Advisories: PYSEC-2024-60, PYSEC-2026-215
+    # Removal trigger: drop once requests requires >=3.15
+    "idna >= 3.15",
+    # Parent: google-auth (via pyasn1-modules)
+    # Advisories: PYSEC-2026-2263, PYSEC-2026-3455..3457, CVE-2026-119194..119197
+    # Removal trigger: drop once pyasn1-modules or google-auth requires >=0.6.5
+    "pyasn1 >= 0.6.5",
+    # Parent: requests
+    # Advisories: PYSEC-2026-4177 and 10 earlier advisories
+    # Removal trigger: drop once requests requires >=2.8.0
+    "urllib3 >= 2.8.0",
 ]
 
 setup(

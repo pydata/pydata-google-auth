@@ -4,7 +4,7 @@
 *   **Status:** Draft
 *   **Date:** 2026-12-02
 *   **Document Type:** Living policy, design, and maintainer runbook *(update in the same PR whenever policy, `nox` sessions, or constraint conventions change)*
-*   **Baseline Commit:** `8db3f4c` on branch `py-3.11` *(adds initial draft on top of merge commit `d6b8a7f` from `origin/main` and branch commit `c0ec8aa`)*
+*   **Baseline Commit:** `86f1f75` on branch `py-3.11` *(includes merge commit `d3ef4ea` bringing in `origin/main` `73f3d11`, `chore: remove dead code (#101)`)*
 
 --------------------------------------------------------------------------------
 
@@ -49,7 +49,7 @@ Prior to this document, `pydata-google-auth` had no written policy or checklist 
 *   **NG8 — Deleting per-version placeholder files:** Empty `testing/constraints-<other>.txt` placeholders stay committed for supported non-minimum Python versions.
 *   **NG9 — Splitting immutable ADRs from a separate runbook (or single-file `docs/designs/README.md`):** This directory currently holds one living file; defer adding a `docs/designs/README.md` index until a second design document is created.
 *   **NG10 — Pre-release or free-threaded CPython builds:** Alphas, betas, release candidates, unreleased CPython `main`, and free-threaded (`t`) builds are excluded unless adopted later.
-*   **NG11 — Unrelated one-time cleanups, doc overhauls, public API removals, and tool upgrades:** Unrelated dead files/config (`.stickler.yml`, `setup.cfg`, `requirements.txt`, `requirements-dev.txt`, `ci/requirements-conda.txt`, `recommonmark`), `synthtool` leftovers in `noxfile.py`, `setup.py` `test_suite` / `encoding="utf-8"`, Python 2 `# -*- coding: utf-8 -*-` headers and `IOError`/`socket.error` renames, URL fixes, and the `1.9.1` changelog backfill are handled in a separate `chore:` PR (outside this policy doc). Modernizing `contributing.rst`, removing `auth_local_webserver`, migrating to `pyproject.toml`, upgrading `black==22.12.0` / `sphinx==4.5.0`, and replacing `python setup.py sdist bdist_wheel` in `release-procedure.md` are also separate PRs.
+*   **NG11 — Unrelated doc overhauls, public API removals, and tool upgrades:** Unrelated dead files/config, `synthtool` leftovers, Python 2 idioms, URL fixes, and the `1.9.1` changelog backfill already merged on `origin/main` in `73f3d11` (`#101`). Modernizing `contributing.rst`, removing `auth_local_webserver`, migrating to `pyproject.toml`, upgrading `black==22.12.0` / `sphinx==4.5.0`, and replacing `python setup.py sdist bdist_wheel` in `release-procedure.md` remain separate PRs.
 
 ## Open Questions
 
@@ -66,7 +66,7 @@ None.
 ### CUJ 2: Adding a Newly Released Python Version
 
 *   **Given:** A GA CPython `X.Y` release series (`<new>`, starting at `X.Y.0`) with the GIL enabled is published, direct runtime dependencies and binary wheels are installable on `<new>`, and `python<new>` is available locally.
-*   **When:** The maintainer adds `<new>` to `setup.py` classifiers and `UNIT_TEST_PYTHON_VERSIONS` in `noxfile.py`, creates an empty `testing/constraints-<new>.txt` placeholder, runs `uv pip compile --resolution=lowest --no-build --python-version <new> setup.py` and tests against the compiled lowest graph (plus `pip-audit`), runs `nox -s unit-<new>`, `nox -s lint`, and `nox -s docs`, and updates `changelog.rst`.
+*   **When:** The maintainer adds `<new>` to `setup.py` classifiers and `UNIT_TEST_PYTHON_VERSIONS` in `noxfile.py`, creates an empty `testing/constraints-<new>.txt` placeholder, runs `uv pip compile --resolution=lowest --no-build --python-version <new> pydata_google_auth.egg-info/requires.txt` and tests against the compiled lowest graph (plus `pip-audit`), runs `nox -s unit-<new>`, `nox -s lint`, and `nox -s docs`, and updates `changelog.rst`.
 *   **Then:** The package installs without falling back to source builds, passes unit tests under both minimum and latest compatible dependencies on `<new>`, and `testing/constraints-<new>.txt` exists so unconditional `-c` succeeds.
 
 ### CUJ 3: Running a Periodic Minimum-Dependency CVE Audit
@@ -170,7 +170,7 @@ Verified on `2026-12-02` with `uv pip compile --resolution=lowest --no-build` (1
 | Transitive CVE override | `pyasn1 >= 0.6.5` | `pyasn1==0.6.5` | `2026-10-27` | Parent: `google-auth` (via `pyasn1-modules`). Fixes `PYSEC-2026-2263`, `PYSEC-2026-3455`–`3457`, `CVE-2026-119194`–`119197`. |
 | Transitive CVE override | `urllib3 >= 2.8.0` | `urllib3==2.8.0` | `2026-09-15` | Parent: `requests`. Fixes `PYSEC-2026-4177` (and 10 earlier advisories). |
 
-Unpinned transitives resolved with zero advisories on `2026-12-02`: `cffi==2.0.0` (`3.11`) / `2.1.0` (`3.15`), `charset-normalizer==2.0.0`, `pyasn1-modules==0.4.0`, `pycparser==2.20`, and `requests-oauthlib==0.7.0` *(note: `requests-oauthlib==0.7.0` emits an invalid escape sequence warning in `oauth1_session.py`, which becomes `SyntaxWarning` on Python `3.12+` and fails under `-W error`)*. Runtime unit-test verification against `google-auth-oauthlib==1.0.0` is executed in the Verification Plan below.
+Unpinned transitives resolved with zero advisories on `2026-12-02` (re-verified `2026-12-03` from built `pydata_google_auth.egg-info/requires.txt`): `cffi==2.0.0` (`3.11`) / `2.1.0` (`3.15`), `charset-normalizer==2.0.0`, `pyasn1-modules==0.4.0`, `pycparser==2.20`, and `requests-oauthlib==0.7.0` *(note: `requests-oauthlib==0.7.0` emits `SyntaxWarning: "\*" is an invalid escape sequence` on Python `3.15`, and `oauthlib==4.0.1` emits a `DeprecationWarning` for `populate_token_attributes` when called via `requests-oauthlib==0.7.0`)*. Verified on `2026-12-03`: all `35/35` unit tests (including the offline `InstalledAppFlow.authorization_url()` + `Request()` contract test) passed on both Python `3.11.18` and `3.15.2` against the exact 14-package compiled lowest graph with no `setuptools` or `six` installed.
 
 #### Standing Rules for Upper Bounds, Transitive Overrides, and Markers
 
@@ -194,24 +194,28 @@ Unpinned transitives resolved with zero advisories on `2026-12-02`: `cffi==2.0.0
     *   Do not run `lower-bound-checker update` (it overwrites the file and strips comments).
     *   **Superset semantics:** `.issuperset()` ignores extra pins, so manually delete stale pins in `testing/constraints-<min>.txt` when removing an override from `setup.py`.
     *   **Unsupported syntax (future migration trigger):** `lower-bound-checker` accepts only unconditional `==`, `>=`, and `>=, <` (2 clauses max) and ignores markers. If a future update requires a `python_version` marker or any unsupported specifier (`!=`, `<=`, `~=`, `>`, or 3+ clauses), either contribute marker support upstream to `google-cloud-testutils` or replace the call with a small `importlib.metadata` + `packaging` check.
-*   **Per-version placeholder files and observability:** Retain empty `testing/constraints-<other>.txt` files (`NG8`) so unconditional `-c` fails fast if a new version's file is forgotten. In `default(session)` (the helper backing `unit-<ver>`), run `python -m pip list` and `python -m pip check` right after installing `-e .`.
-*   **Default `nox` sessions:** Remove `"blacken"` (mutates files) and `"system"` (requires interactive OAuth credentials) from default `nox.options.sessions` so both remain invocable explicitly (`nox -s blacken`, `nox -s system`) without trapping bare `nox`. Note that coverage threshold `--fail-under=60` is enforced by `cover` (the coverage-reporting session), not by `unit-<ver>` (which passes `--cov-fail-under=0`).
+*   **Per-version placeholder files and observability:** Retain empty `testing/constraints-<other>.txt` files (`NG8`) so unconditional `-c` fails fast if a new version's file is forgotten. In `default(session)` (the helper backing `unit-<ver>`) and `system(session)`, run `python -m pip list` and `python -m pip check` right after installing `-e .`.
+*   **Default `nox` sessions:** `"blacken"` (mutates files) and `"system"` (requires interactive OAuth credentials) are excluded from default `nox.options.sessions` (removed in `#101`) so both remain invocable explicitly (`nox -s blacken`, `nox -s system`) without trapping bare `nox`. Note that coverage threshold `--fail-under=60` is enforced by `cover` (the coverage-reporting session), not by `unit-<ver>` (which passes `--cov-fail-under=0`).
 
 ### 4. Periodic Minimum-Dependency CVE Audit (`uv` + `pip-audit`)
 
 Run periodically (non-blocking) during Python adds/drops, dependency edits, pre-release checks, or on-demand security sweeps — for **both `<min>` and `<max>`** Python (catching upstream `Requires-Python` splits such as `cffi==2.0.0` on `3.11` vs. `2.1.0` on `3.15`):
 
 ```bash
-# Stage 1: Resolve lowest runtime-only binary-wheel graph (no test/lint/doc tools)
-uv pip compile --resolution=lowest --no-build --python-version <ver> setup.py \
-    -o <temp-dir>/lowest-<ver>.txt
+# Stage 1: Resolve lowest runtime-only binary-wheel graph (no test/lint/doc tools).
+# Because this repository still uses dynamic setup.py (no pyproject.toml), uv rejects
+# executing setup.py directly under --no-build; pass pydata_google_auth.egg-info/requires.txt
+# (generated by 'nox -s lint', 'nox -s unit-<ver>', or 'pyproject-build').
+uv pip compile --resolution=lowest --no-build --python-version <ver> \
+    pydata_google_auth.egg-info/requires.txt -o <temp-dir>/lowest-<ver>.txt
 
 # Stage 2: Isolated vulnerability scan (default PyPI advisory DB; also supports -s osv)
 uvx pip-audit -r <temp-dir>/lowest-<ver>.txt --no-deps --disable-pip --strict --aliases --desc
 
 # Stage 3 (on Python add/drop or floor bumps): Run unit tests against the compiled lowest graph
-uv venv --python <ver> --no-seed <temp-dir>/venv-<ver>
-uv pip install --python <temp-dir>/venv-<ver>/bin/python --no-deps -r <temp-dir>/lowest-<ver>.txt -e .
+# (uv venv omits pip/setuptools seed packages by default)
+uv venv --python <ver> <temp-dir>/venv-<ver>
+uv pip install --python <temp-dir>/venv-<ver>/bin/python --no-deps -r <temp-dir>/lowest-<ver>.txt dist/*.whl
 uv pip install --python <temp-dir>/venv-<ver>/bin/python -c <temp-dir>/lowest-<ver>.txt pytest pyfakefs
 <temp-dir>/venv-<ver>/bin/python -m pytest tests/unit
 ```
@@ -244,7 +248,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 1.  Verify CPython `<new>.0` GA and upstream wheels on PyPI.
 2.  Add the Python classifier in `setup.py` and `<new>` to `UNIT_TEST_PYTHON_VERSIONS` in `noxfile.py`.
 3.  Create empty placeholder `testing/constraints-<new>.txt`.
-4.  Run `uv pip compile --resolution=lowest --no-build --python-version <new> setup.py`, run `uvx pip-audit --strict --aliases`, and run unit tests against `<temp-dir>/lowest-<new>.txt` (see [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit)).
+4.  Run `uv pip compile --resolution=lowest --no-build --python-version <new> pydata_google_auth.egg-info/requires.txt`, run `uvx pip-audit --strict --aliases`, and run unit tests against `<temp-dir>/lowest-<new>.txt` (see [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit)).
 5.  Run `nox -s unit-<new>`, `nox -s lint`, and `nox -s docs`.
 6.  Add a `feat:` entry to `docs/source/changelog.rst`.
 
@@ -353,7 +357,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 *   **CI/CD migration (`NG1`):** Migrate off CircleCI / `thekevjames/nox` to pinned per-version Python images, decouple `cover` from `DEFAULT_PYTHON_VERSION` (single-Python images cannot run `unit-3.XX cover` when `cover` pins `3.11`), wire `nox -s docs` and wheel checks, and add an optional scheduled `uv` + `pip-audit` job.
 *   **`release-please` automation (`NG2`):** Automate version bumps and changelog entries.
 *   **Packaging and dev-tool modernization (`NG11`):** Migrate static metadata to PEP 621 `pyproject.toml`, replace `python setup.py check` / `python setup.py sdist bdist_wheel` with `pyproject-build` and `twine check`, and upgrade `black==22.12.0` and `sphinx==4.5.0` (before `.readthedocs.yml` reaches Python `3.13+`).
-*   **Standalone `chore:` cleanup & contributing guide refresh (`NG11`):** Remove unrelated dead files/config, `synthtool` leftovers, Python 2 idioms, stale URLs, and backfill the `1.9.1` changelog heading in a separate `chore:` PR; fix legacy `master` links, `ENH:`/`BUG:` prefixes, `tests/system.py`, `doc/source/changelog.rst` typo in `docs/source/contributing.rst`, and `pypdata-google-auth` typo in [`docs/source/index.rst`](../source/index.rst).
+*   **Contributing guide refresh (`NG11`):** Fix legacy `master` links, `ENH:`/`BUG:` prefixes, `tests/system.py`, `doc/source/changelog.rst` typo in `docs/source/contributing.rst`, and `pypdata-google-auth` typo in [`docs/source/index.rst`](../source/index.rst). *(Dead files/config, `synthtool` leftovers, Python 2 idioms, URL fixes, and the `1.9.1` changelog backfill already merged in `#101`.)*
 *   **Orthogonal test matrix corners:** Automate `(min Python, latest deps)` and `(max Python, min deps)` runs once new CI lands.
 *   **Marker-aware parity checker:** Required when a future bump adds a `python_version` marker or any specifier unsupported by `lower-bound-checker` (`!=`, `<=`, `~=`, `>`, or 3+ clauses); `nox -s lint` fails until migrated.
 
@@ -361,19 +365,17 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 
 ## Detailed Implementation Plan
 
-*(Ephemeral rollout plan for branch `py-3.11` on top of `HEAD` `8db3f4c` — remove this section and leave a one-line link to the bootstrap PR once merged.)*
+*(Ephemeral rollout plan for branch `py-3.11` on top of `HEAD` `86f1f75` — remove this section and leave a one-line link to the bootstrap PR once merged. Dead-code cleanup `#101` / `73f3d11` is already merged via `d3ef4ea`.)*
 
-**Already completed in `origin/main..8db3f4c` (no further edits planned here):**
+**Already completed in `origin/main..86f1f75` (no further edits planned here):**
 *   `.circleci/config.yml` (`unit-3-9`/`3-10` swapped to `unit-3-14`/`3-15` in `c0ec8aa`; legacy/non-blocking per `NG1`, no further edits).
 *   `.readthedocs.yml` (`build.tools.python` set to `"3.11"`).
 *   `testing/constraints-3.9.txt` and `testing/constraints-3.10.txt` (deleted).
-*   `tests/system/test_auth.py` (`mock` fallback removed).
-*   `setup.py` `python_requires=">=3.11"` and classifiers `3.11`–`3.15`; `noxfile.py` version lists, `docs` session `-r docs/requirements-docs.txt`, removed `synthtool` header / `from __future__ import absolute_import` / `SPHINX_VERSION` / `mock`; Python 2 `object`/`super`/`mock`/`six.moves` shims in `cache.py` and unit tests; `release-procedure.md` `--universal` removal and line 34; `setuptools` removal from `ci/requirements-conda.txt` and `requirements-dev.txt` *(both files slated for deletion in the separate `chore:` PR)*.
-*   `docs/designs/python_version_policy.md` (committed at `8db3f4c`; revised here).
+*   `setup.py` `python_requires=">=3.11"` and classifiers `3.11`–`3.15`; `noxfile.py` Python version lists; initial `testing/constraints-3.11.txt`; `release-procedure.md` line 34; `docs/designs/python_version_policy.md` (committed at `8db3f4c` and revised at `86f1f75`).
 
 **Explicitly untouched (excluded from write allowlist):** `testing/constraints-3.12.txt`, `testing/constraints-3.13.txt`, `testing/constraints-3.14.txt`, `testing/constraints-3.15.txt` (remain 0-byte empty placeholders).
 
-**Write Allowlist (12 repository-relative files — unrelated cleanups split into a separate `chore:` PR per `NG11`):**
+**Write Allowlist (12 repository-relative files):**
 
 | Action | Repository-Relative Path | Phase |
 | :--- | :--- | :---: |
@@ -398,7 +400,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 
 #### 1. [`setup.py`](../../setup.py) (Modify)
 *   Add a 2-line comment above `INSTALL_REQUIRES` pointing to `docs/designs/python_version_policy.md` (no upper bounds except verified incompatibilities; mirror lower bounds in `testing/constraints-<min>.txt`).
-*   Replace `INSTALL_REQUIRES` (lines 22–25) with canonical lowercase hyphenated names in two commented groups:
+*   Replace `INSTALL_REQUIRES` (lines 23–26) with canonical lowercase hyphenated names in two commented groups:
     ```python
     INSTALL_REQUIRES = [
         # Direct dependencies
@@ -420,7 +422,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
         "urllib3 >= 2.8.0",
     ]
     ```
-    *(Leave `# -*- coding: utf-8 -*-`, `test_suite="tests"` at line 53, and `encoding="utf-8"` on `open()` at lines 12 and 18 for the separate `chore:` PR.)*
+    *(Already completed in `#101`: `# -*- coding: utf-8 -*-` removed, `test_suite="tests"` removed, and `encoding="utf-8"` added to both `open()` calls.)*
 
 #### 2. [`testing/constraints-3.11.txt`](../../testing/constraints-3.11.txt) (Modify)
 *   Rewrite header with standalone `#` lines only: link to `docs/designs/python_version_policy.md`, note `google-cloud-testutils 1.7.1` (`lower-bound-checker`) formatting rules (standalone `#` comments above pins only, omit extras, never run `lower-bound-checker update`, manually remove stale pins), and add a note reminding maintainers to mirror active overrides and explicit `requests`/`oauthlib` in `conda-forge/pydata-google-auth-feedstock`.
@@ -440,7 +442,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
     ```
 
 #### 3. [`noxfile.py`](../../noxfile.py) (Modify)
-*   Derive `DEFAULT_PYTHON_VERSION` and `SYSTEM_TEST_PYTHON_VERSIONS` from `UNIT_TEST_PYTHON_VERSIONS` (lines 27–29):
+*   Derive `DEFAULT_PYTHON_VERSION` and `SYSTEM_TEST_PYTHON_VERSIONS` from `UNIT_TEST_PYTHON_VERSIONS` (lines 25–27):
     ```python
     UNIT_TEST_PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15"]
     _SORTED_PYTHON_VERSIONS = sorted(
@@ -453,13 +455,17 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
         _SORTED_PYTHON_VERSIONS[-1],
     ]
     ```
-*   Remove `"system"` and `"blacken"` from default `nox.options.sessions` (lines 34–42); both remain callable via `nox -s blacken` / `nox -s system`.
-*   In `lint(session)` (lines 48–61), keep `--append-config .flake8` until the separate `chore:` PR deletes `setup.cfg`, add `"google-cloud-testutils>=1.7.1"`, install metadata without deps, and run `lower-bound-checker`:
+    *(`"system"` and `"blacken"` were already removed from default `nox.options.sessions` in `#101`.)*
+*   In `lint(session)` (lines 43–56), keep `flake8` auto-loading `.flake8` (do not re-add `--append-config`, removed in `#101`), add `"google-cloud-testutils>=1.7.1"`, install metadata without deps, and run `lower-bound-checker`:
     ```python
     session.install("flake8", BLACK_VERSION, "google-cloud-testutils>=1.7.1")
     session.install("--no-deps", "-e", ".")
-    session.run("black", "--check", *BLACK_PATHS)
-    session.run("flake8", "--append-config", ".flake8", "pydata_google_auth", "tests")
+    session.run(
+        "black",
+        "--check",
+        *BLACK_PATHS,
+    )
+    session.run("flake8", "pydata_google_auth", "tests")
     constraints_path = str(
         CURRENT_DIRECTORY / "testing" / f"constraints-{session.python}.txt"
     )
@@ -472,7 +478,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
         constraints_path,
     )
     ```
-*   In `default(session)` (immediately after `session.install("-e", ".", "-c", constraints_path)` at line 95), add:
+*   In `default(session)` (line 90) and `system(session)` (line 138), immediately after `session.install("-e", ".", "-c", constraints_path)`, add:
     ```python
     session.run("python", "-m", "pip", "list")
     session.run("python", "-m", "pip", "check")
@@ -488,7 +494,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
     import google.auth.exceptions
     import google.auth.transport.requests
     ```
-    *(No custom subprocess/import-loader unit test; `IOError` → `OSError` renames at lines 85, 236, 244 stay in the separate `chore:` PR.)*
+    *(No custom subprocess/import-loader unit test; `IOError` → `OSError` renames already merged in `#101`.)*
 
 #### 5. [`pydata_google_auth/auth.py`](../../pydata_google_auth/auth.py) (Modify)
 *   Remove the dead `flow._OOB_REDIRECT_URI` fallback in `_run_webapp()` (lines 42–46), removed in `google-auth-oauthlib >= 1.0.0` (`get_user_credentials()` always assigns `redirect_uri = WEBAPP_REDIRECT_URI` or the caller's custom `redirect_uri` when `not use_local_webserver`):
@@ -496,10 +502,10 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
     def _run_webapp(flow, redirect_uri, **kwargs):
         flow.redirect_uri = redirect_uri
     ```
-    *(Keep `auth.py:385` `redirect_uris` unchanged because `redirect_uri` is `None` when `use_local_webserver=True`; keep `IOError` → `OSError` at line 232 for the separate `chore:` PR.)*
+    *(Keep `auth.py:385` `redirect_uris` unchanged because `redirect_uri` is `None` when `use_local_webserver=True`; `IOError` → `OSError` already merged in `#101`.)*
 
 #### 6. [`tests/unit/test_auth.py`](../../tests/unit/test_auth.py) (Modify)
-*   Add a deterministic offline contract test exercising `google_auth_oauthlib.flow.InstalledAppFlow.from_client_config(...).authorization_url()` (with a dummy `"installed"` client config dict and `TEST_SCOPES`) and `google.auth.transport.requests.Request()` so the `google-auth-oauthlib` → `requests-oauthlib` → `oauthlib` → `requests` glue layer runs automatically on every `unit-<ver>` pass. *(Leave `# -*- coding: utf-8 -*-` header removal for the separate `chore:` PR.)*
+*   Add a deterministic offline contract test exercising `google_auth_oauthlib.flow.InstalledAppFlow.from_client_config(...).authorization_url()` (with a dummy `"installed"` client config dict and `TEST_SCOPES`) and `google.auth.transport.requests.Request()` so the `google-auth-oauthlib` → `requests-oauthlib` → `oauthlib` → `requests` glue layer runs automatically on every `unit-<ver>` pass.
 
 *   **Phase 2 Checkpoint:** Run `nox -s lint`, `nox -s unit-3.11 cover`, and `nox -s unit-3.12`, `unit-3.13`, `unit-3.14`, `unit-3.15` (all five unit sessions exit `0`).
 
@@ -509,11 +515,11 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 *   Update and commit this living design document.
 
 #### 8. [`CONTRIBUTING.md`](../../CONTRIBUTING.md) (Modify)
-*   Append a `## Maintainer Documentation` section with relative Markdown links to `./release-procedure.md` and `./docs/designs/python_version_policy.md`. *(Leave line 4 `http://` → `https://` for the separate `chore:` PR.)*
+*   Under the existing `## Maintainer Documentation` section (added in `#101` alongside the `https://` update), append a relative Markdown link to `./docs/designs/python_version_policy.md`.
 
 #### 9. [`release-procedure.md`](../../release-procedure.md) (Modify)
 *   Insert a first bullet before line 3 linking to `./docs/designs/python_version_policy.md` for running the periodic `uv` + `pip-audit` check before releasing.
-*   Extend the indented `conda-forge` block (after line 34) to note mirroring explicit `requests`, `oauthlib`, and all active `# Transitive CVE overrides` from `setup.py` (plus noting `python_version` markers affect `noarch: python` recipes if ever added). *(Leave line 16 `python setup.py sdist bdist_wheel` deferred per `NG11` and line 30 rST-to-Markdown link fix for the separate `chore:` PR.)*
+*   Extend the indented `conda-forge` block (after line 34) to note mirroring explicit `requests`, `oauthlib`, and all active `# Transitive CVE overrides` from `setup.py` (plus noting `python_version` markers affect `noarch: python` recipes if ever added). *(Line 16 `python setup.py sdist bdist_wheel` remains deferred per `NG11`; line 30 Markdown link already fixed in `#101`.)*
 
 #### 10. [`docs/source/install.rst`](../source/install.rst) (Modify)
 *   Insert a `Supported Python Versions` section (`-` underline) immediately after `Install from Source` (before `Dependencies` at line 35) stating `pydata-google-auth` follows the [Google Cloud Supported Python Versions policy](https://docs.cloud.google.com/python/docs/supported-python-versions) and directing users to PyPI metadata (`https://pypi.org/project/pydata-google-auth/`) for currently supported versions (no hardcoded table).
@@ -526,7 +532,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 *   Append a `Maintainer documentation` section (`=` underline matching existing H2s) after line 464 linking via full HTTPS GitHub `main` URLs (`https://github.com/pydata/pydata-google-auth/blob/main/release-procedure.md` and `https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/python_version_policy.md`).
 
 #### 12. [`docs/source/changelog.rst`](../source/changelog.rst) (Modify)
-*   Insert an unreleased entry at the top (above `.. _changelog-1.9.0:`, or above `.. _changelog-1.9.1:` if the separate `chore:` PR backfilling `1.9.1` merges first), labeled as feature updates (not `**Breaking Change:**`) using rST double backticks:
+*   Insert an unreleased entry at the top (above `.. _changelog-1.9.1:`, backfilled in `#101`), labeled as feature updates (not `**Breaking Change:**`) using rST double backticks:
     ```rst
     .. _changelog-unreleased:
 
@@ -556,7 +562,7 @@ Because legacy CircleCI is non-blocking (`NG1`), run all commands locally before
     Inspect wheel `METADATA` to confirm `Requires-Python: >=3.11`, classifiers `3.11`–`3.15`, all 9 `Requires-Dist` entries (no `<3.0dev`), and no `setuptools`.
 3.  **`setuptools`-free / `six`-free clean-venv wheel check:**
     ```bash
-    uv venv --python 3.11 --no-seed <temp-dir>/clean-3.11
+    uv venv --python 3.11 <temp-dir>/clean-3.11
     uv pip install --python <temp-dir>/clean-3.11/bin/python -c testing/constraints-3.11.txt dist/*.whl
     <temp-dir>/clean-3.11/bin/python -c "import importlib.util, pydata_google_auth; assert importlib.util.find_spec('setuptools') is None; assert importlib.util.find_spec('six') is None"
     ```

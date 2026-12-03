@@ -39,11 +39,8 @@ AUTH_URI_KWARGS = {
 }
 
 
-def _run_webapp(flow, redirect_uri=None, **kwargs):
-    if redirect_uri:
-        flow.redirect_uri = redirect_uri
-    else:
-        flow.redirect_uri = flow._OOB_REDIRECT_URI
+def _run_webapp(flow, redirect_uri, **kwargs):
+    flow.redirect_uri = redirect_uri
 
     auth_url, _ = flow.authorization_url(**kwargs)
     authorization_prompt_message = (

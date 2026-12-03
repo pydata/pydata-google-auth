@@ -130,3 +130,30 @@ def test_load_service_account_credentials_raises_when_file_doesnt_exist(
 ):
     with pytest.raises(exceptions.PyDataCredentialsError):
         module_under_test.load_service_account_credentials("path/not/found.json")
+
+
+def test_oauth_flow_and_transport_offline_contract(module_under_test):
+    import google.auth.transport.requests
+    from google_auth_oauthlib import flow
+
+    client_config = {
+        "installed": {
+            "client_id": "test-client-id.apps.googleusercontent.com",
+            "client_secret": "test-client-secret",
+            "redirect_uris": [module_under_test.WEBAPP_REDIRECT_URI],
+            "auth_uri": module_under_test.GOOGLE_AUTH_URI,
+            "token_uri": module_under_test.GOOGLE_TOKEN_URI,
+        }
+    }
+    app_flow = flow.InstalledAppFlow.from_client_config(
+        client_config,
+        scopes=TEST_SCOPES,
+        redirect_uri=module_under_test.WEBAPP_REDIRECT_URI,
+    )
+    auth_url, state = app_flow.authorization_url(**module_under_test.AUTH_URI_KWARGS)
+    assert auth_url.startswith(module_under_test.GOOGLE_AUTH_URI)
+    assert "test-client-id" in auth_url
+    assert state
+
+    request = google.auth.transport.requests.Request()
+    assert callable(request)
