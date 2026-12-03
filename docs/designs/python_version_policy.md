@@ -1,10 +1,10 @@
 # Python Version Support Policy and Minimum Dependency Testing
 
 *   **Author:** Tim Swena
-*   **Status:** Draft
-*   **Date:** 2026-12-02
+*   **Status:** Active
+*   **Date:** 2026-12-03
 *   **Document Type:** Living policy, design, and maintainer runbook *(update in the same PR whenever policy, `nox` sessions, or constraint conventions change)*
-*   **Baseline Commit:** `86f1f75` on branch `py-3.11` *(includes merge commit `d3ef4ea` bringing in `origin/main` `73f3d11`, `chore: remove dead code (#101)`)*
+*   **Baseline Commit:** `4d15195` on `main` (`feat: drop Python 3.9 & 3.10 and add support for 3.14 & 3.15 (#99)`)
 
 --------------------------------------------------------------------------------
 
@@ -20,12 +20,12 @@ External version tables are not copied here; `setup.py` is the authoritative sou
 
 ## The Problem
 
-Prior to this document, `pydata-google-auth` had no written policy or checklist governing Python version drops, new Python additions, minimum dependency floors, or lower-bound verification. Updating branch `py-3.11` for Python `3.11+` exposed five gaps:
+Prior to this document, `pydata-google-auth` had no written policy or checklist governing Python version drops, new Python additions, minimum dependency floors, or lower-bound verification. Updating `pydata-google-auth` for Python `3.11+` ([#99](https://github.com/pydata/pydata-google-auth/pull/99)) exposed five gaps:
 
 1.  **Ambiguous support window:** PyData contributors often expect SPEC 0's 36-month drop schedule, while downstream Google Cloud consumers such as `bigframes` rely on CPython's full five-year security-support lifecycle.
 2.  **Silent drift between `setup.py` and test constraints:** [`noxfile.py`](../../noxfile.py) passes `-c testing/constraints-{session.python}.txt` unconditionally, but nothing checks that `testing/constraints-<min>.txt` matches `INSTALL_REQUIRES` in `setup.py`. When a floor changes or `<min>` moves without updating the matching constraints file, `nox` passes while silently testing latest releases.
 3.  **Outdated, vulnerable lower bounds:** Before bumping floors, `setup.py` declared `google-auth >=1.25.0, <3.0dev` (February 2021) and `google-auth-oauthlib >=0.4.0` (June 2019), pinned as `==` constraints in [`testing/constraints-3.11.txt`](../../testing/constraints-3.11.txt). `google-auth==1.25.0` lacks the `[requests]` extra (only `aiohttp` exists in `1.25.0`; `[requests]` was added in `2.16.0`), declares `setuptools>=40.3.0`, pulls `six` and pure-Python `rsa`, and caps `cachetools<5.0`. Auditing that lowest resolvable baseline on `2026-12-02` reported **64 known vulnerabilities across 8 packages**. The `<3.0dev` cap also blocks future compatible `google-auth` major releases.
-4.  **Undeclared direct imports and implicit import order:** [`pydata_google_auth/auth.py`](../../pydata_google_auth/auth.py) directly imports `oauthlib.oauth2.rfc6749.errors` and `google.auth.transport.requests`, yet neither `oauthlib` nor the `google-auth[requests]` extra is declared in `setup.py`. [`pydata_google_auth/cache.py`](../../pydata_google_auth/cache.py) uses `google.auth.transport.requests.Request()` and `google.auth.exceptions.RefreshError` without importing either submodule, relying on `__init__.py` importing `auth.py` first.
+4.  **Undeclared direct imports and implicit import order:** [`pydata_google_auth/auth.py`](../../pydata_google_auth/auth.py) directly imported `oauthlib.oauth2.rfc6749.errors` and `google.auth.transport.requests`, yet neither `oauthlib` nor the `google-auth[requests]` extra was declared in `setup.py`. [`pydata_google_auth/cache.py`](../../pydata_google_auth/cache.py) used `google.auth.transport.requests.Request()` and `google.auth.exceptions.RefreshError` without importing either submodule, relying on `__init__.py` importing `auth.py` first.
 5.  **False negatives when scanning constrained installs for CVEs:** Installing with `-c testing/constraints-<min>.txt` floats unpinned transitive packages to their latest PyPI releases, hiding vulnerabilities in older transitive versions permitted by `setup.py`. Conversely, declaring the entire transitive closure in `INSTALL_REQUIRES` couples package metadata to every upstream internal.
 
 ## Goals
@@ -40,7 +40,7 @@ Prior to this document, `pydata-google-auth` had no written policy or checklist 
 ## Non-Goals
 
 *   **NG1 — CI/CD migration:** CircleCI ([`.circleci/config.yml`](../../.circleci/config.yml)) uses the deprecated `thekevjames/nox` Docker image, is treated as legacy/non-blocking, and will be replaced in a separate CI/CD migration. Maintainers run `nox` locally in the interim.
-*   **NG2 — Release automation (`release-please`):** Package versioning already migrated from `versioneer` to [`pydata_google_auth/version.py`](../../pydata_google_auth/version.py) on `origin/main` (merged in `d6b8a7f`). Automating version bumps and changelogs via `release-please` is separate work.
+*   **NG2 — Release automation (`release-please`):** Package versioning migrated from `versioneer` to [`pydata_google_auth/version.py`](../../pydata_google_auth/version.py) on `main` (merged in `8740e79`, `#100`). Automating version bumps and changelogs via `release-please` is separate work.
 *   **NG3 — SPEC 0 or binding deprecation SLAs:** No 36-month drop window, formal deprecation-warning period, or fixed calendar SLA.
 *   **NG4 — EOL backports or multi-release splits:** Python `3.9` (EOL `2025-10-31`) and `3.10` (EOL `2026-10-01`) receive no `1.9.2` backport of commit `d74cb65` (`0600` credential-file permissions). The upcoming `1.10.0` release ships Python `3.11+` support, `d74cb65`, and updated CVE floors together in one release rather than splitting into two releases.
 *   **NG5 — Full transitive closure or automated override expiry:** Unconditionally listing every transitive package in `INSTALL_REQUIRES` is excluded, as is splitting `INSTALL_REQUIRES` for automated override-expiry diffing; maintainers prune obsolete CVE overrides manually during periodic audits.
@@ -49,7 +49,7 @@ Prior to this document, `pydata-google-auth` had no written policy or checklist 
 *   **NG8 — Deleting per-version placeholder files:** Empty `testing/constraints-<other>.txt` placeholders stay committed for supported non-minimum Python versions.
 *   **NG9 — Splitting immutable ADRs from a separate runbook (or single-file `docs/designs/README.md`):** This directory currently holds one living file; defer adding a `docs/designs/README.md` index until a second design document is created.
 *   **NG10 — Pre-release or free-threaded CPython builds:** Alphas, betas, release candidates, unreleased CPython `main`, and free-threaded (`t`) builds are excluded unless adopted later.
-*   **NG11 — Unrelated doc overhauls, public API removals, and tool upgrades:** Unrelated dead files/config, `synthtool` leftovers, Python 2 idioms, URL fixes, and the `1.9.1` changelog backfill already merged on `origin/main` in `73f3d11` (`#101`). Modernizing `contributing.rst`, removing `auth_local_webserver`, migrating to `pyproject.toml`, upgrading `black==22.12.0` / `sphinx==4.5.0`, and replacing `python setup.py sdist bdist_wheel` in `release-procedure.md` remain separate PRs.
+*   **NG11 — Unrelated doc overhauls, public API removals, and tool upgrades:** Unrelated dead files/config, `synthtool` leftovers, Python 2 idioms, URL fixes, and the `1.9.1` changelog backfill merged on `main` in `73f3d11` (`#101`). Removing `auth_local_webserver`, migrating to `pyproject.toml`, upgrading `black==22.12.0` / `sphinx==4.5.0`, and replacing `python setup.py sdist bdist_wheel` in `release-procedure.md` remain separate PRs.
 
 ## Open Questions
 
@@ -148,7 +148,7 @@ Scanning all seven hand-written modules under `pydata_google_auth/` (six runtime
 | `oauthlib` | `oauthlib.oauth2.rfc6749.errors` (`auth.py`) | Direct dependency. |
 | `google.colab` *(undeclared)* | `google.colab.auth` inside `try/except ImportError` (`auth.py`) | Optional runtime integration. |
 
-`pydata_google_auth/cache.py` must also explicitly import `google.auth.exceptions` and `google.auth.transport.requests` at top level instead of relying on `__init__.py` importing `auth.py` first.
+[`pydata_google_auth/cache.py`](../../pydata_google_auth/cache.py) explicitly imports `google.auth.exceptions` and `google.auth.transport.requests` at top level instead of relying on `__init__.py` importing `auth.py` first.
 
 #### Adopted Initial Audit Baseline Snapshot (Frozen: `2026-12-02`)
 
@@ -329,10 +329,10 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 | **Silent stale constraint pins** | `lower-bound-checker` uses `.issuperset()`, so forgetting to delete a pruned override pin in `testing/constraints-<min>.txt` still passes `nox -s lint`. | Removing an entry from `setup.py` `INSTALL_REQUIRES`. | Manually delete matching `==` lines whenever removing overrides; re-evaluate an exact-set check if overrides churn frequently. |
 | **`conda-forge` post-release lag** | `conda-forge` runs `pip check` against wheel `METADATA`; if a 32–45-day-old floor is not yet packaged on `conda-forge`, conda users wait on `1.9.1`. | Asynchronous post-release feedstock update. | Mirror Python bounds, explicit `requests` & `oauthlib`, and all active transitive overrides in `conda-forge/pydata-google-auth-feedstock` right after PyPI upload. |
 | **Uncapped `google-auth` (`<3.0dev` dropped)** | A breaking `google-auth 3.0` could break installed wheels once `google-auth-oauthlib` also lifts its `<3.0.0` cap. | `google-auth 3.0` release. | Run `nox -s unit-<other>` against latest PyPI releases during maintenance; add a verified upper bound in a patch release if an actual break occurs. |
-| **Unpinned transitives & mocked unit tests** | `unit-<min>` floats 5 unpinned transitives (`requests-oauthlib==0.7.0`, etc.); mocked unit tests skip live HTTP/OAuth flows. | Incompatibility in `requests-oauthlib==0.7.0` or `oauthlib 4.x`. | Add an offline `InstalledAppFlow.authorization_url()` + `Request()` unit test in `test_auth.py`; run Stage 3 in [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit) against `<temp-dir>/lowest-<ver>.txt` on `<min>` and `<max>`. |
+| **Unpinned transitives & mocked unit tests** | `unit-<min>` floats 5 unpinned transitives (`requests-oauthlib==0.7.0`, etc.); mocked unit tests skip live HTTP/OAuth flows. | Incompatibility in `requests-oauthlib==0.7.0` or `oauthlib 4.x`. | `test_oauth_flow_and_transport_offline_contract` in [`tests/unit/test_auth.py`](../../tests/unit/test_auth.py) exercises `InstalledAppFlow.authorization_url()` + `Request()` offline on every `unit-<ver>` run; run Stage 3 in [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit) against `<temp-dir>/lowest-<ver>.txt` on `<min>` and `<max>`. |
 | **Test-tool vs. runtime `-c` conflict** | `default(session)` applies `-c testing/constraints-<min>.txt` to both test tools (`pytest`, `pyfakefs`, `pytest-cov`) and `-e .`. | Runtime override incompatible with a test tool. | Decouple test-tool `session.install(...)` from `-c` if a solver conflict arises. |
 | **Beta linter dep & RTD Sphinx limit** | `google-cloud-testutils` is `Development Status :: 4 - Beta` (classifiers through `3.14`), pulls `google-auth` + compiled `cryptography`/`cffi`, and shares `lint` with `black==22.12.0`. RTD `sphinx==4.5.0` breaks on Python `3.13+` (`imghdr` removed). | Python `3.13+` RTD bump or `click`/`packaging` conflict in `lint`. | Pin `google-cloud-testutils>=1.7.1`; verify `nox -s lint` locally; upgrade Sphinx before moving `.readthedocs.yml` past Python `3.12` (`NG11`). |
-| **Legacy CircleCI failures (`NG1`)** | `c0ec8aa` swapped `.circleci/config.yml` to `unit-3-14`/`unit-3-15` on deprecated `thekevjames/nox` (`error_on_missing_interpreters = True`). | Running legacy CircleCI workflow. | CircleCI is legacy/non-blocking and slated for migration (`NG1`); run all `nox` checks locally before merging. |
+| **Legacy CircleCI failures (`NG1`)** | [#99](https://github.com/pydata/pydata-google-auth/pull/99) (`4d15195`) swapped `.circleci/config.yml` to `unit-3-14`/`unit-3-15` on deprecated `thekevjames/nox` (`error_on_missing_interpreters = True`). | Running legacy CircleCI workflow. | CircleCI is legacy/non-blocking and slated for migration (`NG1`); run all `nox` checks locally before merging. |
 
 ## Non-Functional Requirements
 
@@ -357,220 +357,9 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 *   **CI/CD migration (`NG1`):** Migrate off CircleCI / `thekevjames/nox` to pinned per-version Python images, decouple `cover` from `DEFAULT_PYTHON_VERSION` (single-Python images cannot run `unit-3.XX cover` when `cover` pins `3.11`), wire `nox -s docs` and wheel checks, and add an optional scheduled `uv` + `pip-audit` job.
 *   **`release-please` automation (`NG2`):** Automate version bumps and changelog entries.
 *   **Packaging and dev-tool modernization (`NG11`):** Migrate static metadata to PEP 621 `pyproject.toml`, replace `python setup.py check` / `python setup.py sdist bdist_wheel` with `pyproject-build` and `twine check`, and upgrade `black==22.12.0` and `sphinx==4.5.0` (before `.readthedocs.yml` reaches Python `3.13+`).
-*   **Contributing guide refresh (`NG11`):** Fix legacy `master` links, `ENH:`/`BUG:` prefixes, `tests/system.py`, `doc/source/changelog.rst` typo in `docs/source/contributing.rst`, and `pypdata-google-auth` typo in [`docs/source/index.rst`](../source/index.rst). *(Dead files/config, `synthtool` leftovers, Python 2 idioms, URL fixes, and the `1.9.1` changelog backfill already merged in `#101`.)*
 *   **Orthogonal test matrix corners:** Automate `(min Python, latest deps)` and `(max Python, min deps)` runs once new CI lands.
 *   **Marker-aware parity checker:** Required when a future bump adds a `python_version` marker or any specifier unsupported by `lower-bound-checker` (`!=`, `<=`, `~=`, `>`, or 3+ clauses); `nox -s lint` fails until migrated.
 
 --------------------------------------------------------------------------------
 
-## Detailed Implementation Plan
-
-*(Ephemeral rollout plan for branch `py-3.11` on top of `HEAD` `86f1f75` — remove this section and leave a one-line link to the bootstrap PR once merged. Dead-code cleanup `#101` / `73f3d11` is already merged via `d3ef4ea`.)*
-
-**Already completed in `origin/main..86f1f75` (no further edits planned here):**
-*   `.circleci/config.yml` (`unit-3-9`/`3-10` swapped to `unit-3-14`/`3-15` in `c0ec8aa`; legacy/non-blocking per `NG1`, no further edits).
-*   `.readthedocs.yml` (`build.tools.python` set to `"3.11"`).
-*   `testing/constraints-3.9.txt` and `testing/constraints-3.10.txt` (deleted).
-*   `setup.py` `python_requires=">=3.11"` and classifiers `3.11`–`3.15`; `noxfile.py` Python version lists; initial `testing/constraints-3.11.txt`; `release-procedure.md` line 34; `docs/designs/python_version_policy.md` (committed at `8db3f4c` and revised at `86f1f75`).
-
-**Explicitly untouched (excluded from write allowlist):** `testing/constraints-3.12.txt`, `testing/constraints-3.13.txt`, `testing/constraints-3.14.txt`, `testing/constraints-3.15.txt` (remain 0-byte empty placeholders).
-
-**Write Allowlist (12 repository-relative files):**
-
-| Action | Repository-Relative Path | Phase |
-| :--- | :--- | :---: |
-| Modify | [`setup.py`](../../setup.py) | 1 |
-| Modify | [`testing/constraints-3.11.txt`](../../testing/constraints-3.11.txt) | 1 |
-| Modify | [`noxfile.py`](../../noxfile.py) | 1 |
-| Modify | [`pydata_google_auth/cache.py`](../../pydata_google_auth/cache.py) | 2 |
-| Modify | [`pydata_google_auth/auth.py`](../../pydata_google_auth/auth.py) | 2 |
-| Modify | [`tests/unit/test_auth.py`](../../tests/unit/test_auth.py) | 2 |
-| Modify | [`docs/designs/python_version_policy.md`](./python_version_policy.md) | 3 |
-| Modify | [`CONTRIBUTING.md`](../../CONTRIBUTING.md) | 3 |
-| Modify | [`release-procedure.md`](../../release-procedure.md) | 3 |
-| Modify | [`docs/source/install.rst`](../source/install.rst) | 3 |
-| Modify | [`docs/source/contributing.rst`](../source/contributing.rst) | 3 |
-| Modify | [`docs/source/changelog.rst`](../source/changelog.rst) | 3 |
-
-*(12 modified paths total; 0 created, 0 deleted in this PR.)*
-
-### Phase 1: Packaging Floors, Constraints, and `nox` Parity Enforcement
-
-*(Apply all three files together so `nox -s lint` and `nox -s unit-3.11` stay green at the Phase 1 checkpoint.)*
-
-#### 1. [`setup.py`](../../setup.py) (Modify)
-*   Add a 2-line comment above `INSTALL_REQUIRES` pointing to `docs/designs/python_version_policy.md` (no upper bounds except verified incompatibilities; mirror lower bounds in `testing/constraints-<min>.txt`).
-*   Replace `INSTALL_REQUIRES` (lines 23–26) with canonical lowercase hyphenated names in two commented groups:
-    ```python
-    INSTALL_REQUIRES = [
-        # Direct dependencies
-        "google-auth[requests] >= 2.49.1",
-        "google-auth-oauthlib >= 1.0.0",
-        "oauthlib >= 4.0.1",
-        # Transitive CVE overrides (long-lived; re-check during periodic pip-audit runs)
-        # Parent: google-auth[requests] (PYSEC-2023-74, PYSEC-2026-1872, PYSEC-2026-1873, PYSEC-2026-2275)
-        "requests >= 2.33.0",
-        # Parent: requests (PYSEC-2023-135, PYSEC-2024-230, PYSEC-2026-4320)
-        "certifi >= 2026.10.18",
-        # Parent: google-auth (PYSEC-2026-3552 and 16 earlier advisories on 38.0.3-49.0.0)
-        "cryptography >= 50.0.0",
-        # Parent: requests (PYSEC-2024-60, PYSEC-2026-215)
-        "idna >= 3.15",
-        # Parent: google-auth via pyasn1-modules (PYSEC-2026-2263, PYSEC-2026-3455..3457, CVE-2026-119194..119197)
-        "pyasn1 >= 0.6.5",
-        # Parent: requests (PYSEC-2026-4177 and 10 earlier advisories)
-        "urllib3 >= 2.8.0",
-    ]
-    ```
-    *(Already completed in `#101`: `# -*- coding: utf-8 -*-` removed, `test_suite="tests"` removed, and `encoding="utf-8"` added to both `open()` calls.)*
-
-#### 2. [`testing/constraints-3.11.txt`](../../testing/constraints-3.11.txt) (Modify)
-*   Rewrite header with standalone `#` lines only: link to `docs/designs/python_version_policy.md`, note `google-cloud-testutils 1.7.1` (`lower-bound-checker`) formatting rules (standalone `#` comments above pins only, omit extras, never run `lower-bound-checker update`, manually remove stale pins), and add a note reminding maintainers to mirror active overrides and explicit `requests`/`oauthlib` in `conda-forge/pydata-google-auth-feedstock`.
-*   Pin exact `==` lower bounds matching `setup.py`:
-    ```text
-    # Direct dependencies
-    google-auth==2.49.1
-    google-auth-oauthlib==1.0.0
-    oauthlib==4.0.1
-    # Transitive CVE overrides
-    requests==2.33.0
-    certifi==2026.10.18
-    cryptography==50.0.0
-    idna==3.15
-    pyasn1==0.6.5
-    urllib3==2.8.0
-    ```
-
-#### 3. [`noxfile.py`](../../noxfile.py) (Modify)
-*   Derive `DEFAULT_PYTHON_VERSION` and `SYSTEM_TEST_PYTHON_VERSIONS` from `UNIT_TEST_PYTHON_VERSIONS` (lines 25–27):
-    ```python
-    UNIT_TEST_PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15"]
-    _SORTED_PYTHON_VERSIONS = sorted(
-        UNIT_TEST_PYTHON_VERSIONS,
-        key=lambda v: tuple(int(p) for p in v.split(".")),
-    )
-    DEFAULT_PYTHON_VERSION = _SORTED_PYTHON_VERSIONS[0]
-    SYSTEM_TEST_PYTHON_VERSIONS = [
-        _SORTED_PYTHON_VERSIONS[0],
-        _SORTED_PYTHON_VERSIONS[-1],
-    ]
-    ```
-    *(`"system"` and `"blacken"` were already removed from default `nox.options.sessions` in `#101`.)*
-*   In `lint(session)` (lines 43–56), keep `flake8` auto-loading `.flake8` (do not re-add `--append-config`, removed in `#101`), add `"google-cloud-testutils>=1.7.1"`, install metadata without deps, and run `lower-bound-checker`:
-    ```python
-    session.install("flake8", BLACK_VERSION, "google-cloud-testutils>=1.7.1")
-    session.install("--no-deps", "-e", ".")
-    session.run(
-        "black",
-        "--check",
-        *BLACK_PATHS,
-    )
-    session.run("flake8", "pydata_google_auth", "tests")
-    constraints_path = str(
-        CURRENT_DIRECTORY / "testing" / f"constraints-{session.python}.txt"
-    )
-    session.run(
-        "lower-bound-checker",
-        "check",
-        "--package-name",
-        "pydata-google-auth",
-        "--constraints-file",
-        constraints_path,
-    )
-    ```
-*   In `default(session)` (line 90) and `system(session)` (line 138), immediately after `session.install("-e", ".", "-c", constraints_path)`, add:
-    ```python
-    session.run("python", "-m", "pip", "list")
-    session.run("python", "-m", "pip", "check")
-    ```
-
-*   **Phase 1 Checkpoint:** Run `nox -s lint` (confirm `black --check`, `flake8`, and `lower-bound-checker check` exit `0`), then run one negative spot-check (temporarily alter one floor in `setup.py`, confirm `nox -s lint` exits non-zero, revert, and re-run `nox -s lint` to confirm exit `0`). Run `nox -s unit-3.11 cover` (confirm `pip list` shows all 9 exact pins, `pip check` exits `0`, tests pass, and `coverage report --fail-under=60` exits `0`).
-
-### Phase 2: Package Import Fix, Dead OOB Fallback Removal, and Offline Contract Test
-
-#### 4. [`pydata_google_auth/cache.py`](../../pydata_google_auth/cache.py) (Modify)
-*   Add explicit top-level imports alongside line 11 (`import google.oauth2.credentials`):
-    ```python
-    import google.auth.exceptions
-    import google.auth.transport.requests
-    ```
-    *(No custom subprocess/import-loader unit test; `IOError` → `OSError` renames already merged in `#101`.)*
-
-#### 5. [`pydata_google_auth/auth.py`](../../pydata_google_auth/auth.py) (Modify)
-*   Remove the dead `flow._OOB_REDIRECT_URI` fallback in `_run_webapp()` (lines 42–46), removed in `google-auth-oauthlib >= 1.0.0` (`get_user_credentials()` always assigns `redirect_uri = WEBAPP_REDIRECT_URI` or the caller's custom `redirect_uri` when `not use_local_webserver`):
-    ```python
-    def _run_webapp(flow, redirect_uri, **kwargs):
-        flow.redirect_uri = redirect_uri
-    ```
-    *(Keep `auth.py:385` `redirect_uris` unchanged because `redirect_uri` is `None` when `use_local_webserver=True`; `IOError` → `OSError` already merged in `#101`.)*
-
-#### 6. [`tests/unit/test_auth.py`](../../tests/unit/test_auth.py) (Modify)
-*   Add a deterministic offline contract test exercising `google_auth_oauthlib.flow.InstalledAppFlow.from_client_config(...).authorization_url()` (with a dummy `"installed"` client config dict and `TEST_SCOPES`) and `google.auth.transport.requests.Request()` so the `google-auth-oauthlib` → `requests-oauthlib` → `oauthlib` → `requests` glue layer runs automatically on every `unit-<ver>` pass.
-
-*   **Phase 2 Checkpoint:** Run `nox -s lint`, `nox -s unit-3.11 cover`, and `nox -s unit-3.12`, `unit-3.13`, `unit-3.14`, `unit-3.15` (all five unit sessions exit `0`).
-
-### Phase 3: Policy and User-Facing Documentation
-
-#### 7. [`docs/designs/python_version_policy.md`](./python_version_policy.md) (Modify)
-*   Update and commit this living design document.
-
-#### 8. [`CONTRIBUTING.md`](../../CONTRIBUTING.md) (Modify)
-*   Under the existing `## Maintainer Documentation` section (added in `#101` alongside the `https://` update), append a relative Markdown link to `./docs/designs/python_version_policy.md`.
-
-#### 9. [`release-procedure.md`](../../release-procedure.md) (Modify)
-*   Insert a first bullet before line 3 linking to `./docs/designs/python_version_policy.md` for running the periodic `uv` + `pip-audit` check before releasing.
-*   Extend the indented `conda-forge` block (after line 34) to note mirroring explicit `requests`, `oauthlib`, and all active `# Transitive CVE overrides` from `setup.py` (plus noting `python_version` markers affect `noarch: python` recipes if ever added). *(Line 16 `python setup.py sdist bdist_wheel` remains deferred per `NG11`; line 30 Markdown link already fixed in `#101`.)*
-
-#### 10. [`docs/source/install.rst`](../source/install.rst) (Modify)
-*   Insert a `Supported Python Versions` section (`-` underline) immediately after `Install from Source` (before `Dependencies` at line 35) stating `pydata-google-auth` follows the [Google Cloud Supported Python Versions policy](https://docs.cloud.google.com/python/docs/supported-python-versions) and directing users to PyPI metadata (`https://pypi.org/project/pydata-google-auth/`) for currently supported versions (no hardcoded table).
-*   Under `Dependencies` (after line 41), append `oauthlib` using an **anonymous `__` rST hyperlink** (line 41 already contains an anonymous `oauthlib` link; using `_` triggers a `sphinx-build -W` duplicate-target error):
-    ```rst
-    - `oauthlib <https://github.com/oauthlib/oauthlib>`__: OAuth 2.0 protocol support and error types
-    ```
-
-#### 11. [`docs/source/contributing.rst`](../source/contributing.rst) (Modify)
-*   Append a `Maintainer documentation` section (`=` underline matching existing H2s) after line 464 linking via full HTTPS GitHub `main` URLs (`https://github.com/pydata/pydata-google-auth/blob/main/release-procedure.md` and `https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/python_version_policy.md`).
-
-#### 12. [`docs/source/changelog.rst`](../source/changelog.rst) (Modify)
-*   Insert an unreleased entry at the top (above `.. _changelog-1.9.1:`, backfilled in `#101`), labeled as feature updates (not `**Breaking Change:**`) using rST double backticks:
-    ```rst
-    .. _changelog-unreleased:
-
-    Unreleased
-    ----------
-
-    - Drop support for Python 3.9 and 3.10; add support for Python 3.14 and 3.15
-    - Declare ``google-auth[requests]`` and ``oauthlib`` explicitly and drop ``<3.0dev`` upper bound on ``google-auth``
-    - Raise minimum dependency bounds (``google-auth >= 2.49.1``, ``google-auth-oauthlib >= 1.0.0``, ``oauthlib >= 4.0.1``) and add CVE-motivated transitive floors (``requests >= 2.33.0``, ``certifi >= 2026.10.18``, ``cryptography >= 50.0.0``, ``idna >= 3.15``, ``pyasn1 >= 0.6.5``, ``urllib3 >= 2.8.0``)
-    ```
-    *(Note: when cutting `1.10.0`, also ensure commit `d74cb65` — save credentials file with mode `0600`, `` :issue:`93` `` — is listed under the release heading.)*
-
-*   **Phase 3 Checkpoint:** Run `nox -s docs` (`sphinx-build -W`; confirm exit `0`). Verify relative Markdown links resolve locally; check `blob/main/docs/designs/python_version_policy.md` path spelling pre-merge (returns HTTP 404 until merged to `main`).
-
-### Verification Plan (Final Pre-Merge Gate)
-
-Because legacy CircleCI is non-blocking (`NG1`), run all commands locally before merging:
-
-1.  **Lint & unit suites:** Run `nox -s lint`, `nox -s unit-3.11 cover`, and all four remaining unit sessions (`unit-3.12` through `unit-3.15`).
-2.  **Build artifacts, wheel metadata, and sdist exclusion:**
-    ```bash
-    rm -rf dist/
-    uvx --from build pyproject-build
-    uvx twine check dist/*
-    tar -tzf dist/*.tar.gz | grep -q 'docs/designs' && exit 1 || echo "docs/designs excluded from sdist"
-    ```
-    Inspect wheel `METADATA` to confirm `Requires-Python: >=3.11`, classifiers `3.11`–`3.15`, all 9 `Requires-Dist` entries (no `<3.0dev`), and no `setuptools`.
-3.  **`setuptools`-free / `six`-free clean-venv wheel check:**
-    ```bash
-    uv venv --python 3.11 <temp-dir>/clean-3.11
-    uv pip install --python <temp-dir>/clean-3.11/bin/python -c testing/constraints-3.11.txt dist/*.whl
-    <temp-dir>/clean-3.11/bin/python -c "import importlib.util, pydata_google_auth; assert importlib.util.find_spec('setuptools') is None; assert importlib.util.find_spec('six') is None"
-    ```
-4.  **Periodic CVE audit & lowest-graph unit test (`3.11` and `3.15`):** Run Stages 1–3 from [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit) for `<ver>` = `3.11` and `3.15`, confirming `No known vulnerabilities found` and passing unit tests against both compiled lowest graphs.
-5.  **Docs build:** Run `nox -s docs` and confirm exit `0` (`-W` fails on warnings).
-6.  **System tests (scope caveat):** `tests/system/test_auth.py` requires interactive browser OAuth credentials. Running `RUN_SYSTEM_TESTS=false nox -s system-3.11` exits via `session.skip` before executing `system()` install steps or importing `tests/system/test_auth.py`; use `nox -s system-3.11 -- --collect-only` if verifying non-interactive session setup.
-7.  **Workspace artifact cleanup:** Remove generated `.coverage`, `unit_*_sponge_log.xml`, `dist/`, `*.egg-info`, and `<temp-dir>`, and confirm `git status` shows only allowlisted files before committing.
-
-### Post-Release Follow-Up
-
-When cutting `1.10.0`, follow [`release-procedure.md`](../../release-procedure.md), keep `1.9.1` un-yanked on PyPI, verify live HTTP 200 on the new `blob/main/docs/designs/python_version_policy.md` links in `contributing.rst`, and update `conda-forge/pydata-google-auth-feedstock` asynchronously with the new Python bounds, explicit `requests` and `oauthlib`, and all active transitive CVE overrides.
+*Bootstrap rollout merged in [PR #99](https://github.com/pydata/pydata-google-auth/pull/99) (commit `4d15195`, 2026-12-03), following dead-code cleanup in [PR #101](https://github.com/pydata/pydata-google-auth/pull/101) (commit `73f3d11`).*

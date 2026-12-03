@@ -3,8 +3,8 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to pypdata-google-auth's documentation!
-===============================================
+Welcome to pydata-google-auth's documentation!
+==============================================
 
 The :mod:`pydata_google_auth` module provides a wrapper to authenticate to
 Google APIs, such as Google BigQuery.
