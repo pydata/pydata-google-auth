@@ -3,7 +3,7 @@
 *   **Author:** Tim Swena
 *   **Status:** Approved
 *   **Date:** 2026-12-03
-*   **Document Type:** Modernization design *(standing policy updates fold back into [`python_version_policy.md`](./python_version_policy.md) in the same PRs)*
+*   **Document Type:** Living design *(kept in sync with the codebase via same-PR edits and `/egm-drift`; standing version-policy updates also fold into [`python_version_policy.md`](./python_version_policy.md))*
 *   **Baseline Commit:** `4d15195` on `main` (`feat: drop Python 3.9 & 3.10 and add support for 3.14 & 3.15` — [PR #99](https://github.com/pydata/pydata-google-auth/pull/99))
 
 --------------------------------------------------------------------------------
@@ -358,12 +358,12 @@ The upgrade (`PR 4`) and GitHub Pages dual-host deployment (`PR 5`) are **strict
 
 Files touched across multiple PRs appear once below. Existing files use relative Markdown links resolved from `docs/designs/`; to-be-created files appear in backticks. `Modify (conditional)` marks Python modules edited only if `ruff` changes formatting/imports (`PR 2`), `ruff` flags `F401` (`auth.py:7` in `PR 2`), or `sphinx-build -W` flags docstring targets (`auth.py` in `PR 4`).
 
-*(Note on links to deleted files: relative links inside `docs/designs/tooling_modernization.md` to `setup.py`, `MANIFEST.in`, `.flake8`, and `_templates/layout.html` resolve at `PR 0` and intentionally document the pre-migration baseline; exclude `tooling_modernization.md` from deleted-target link checks after `PR 1`–`PR 4`.)*
+*(Note on links to deleted files: relative links inside `docs/designs/tooling_modernization.md` to `setup.py`, `MANIFEST.in`, `.flake8`, and `_templates/layout.html` resolve at `PR 0`; because all non-superseded designs are living documents, convert deleted-file links to plain backticks as files are removed or during a follow-up `/egm-drift` pass.)*
 
 | Action | Repository-Relative Path | PR(s) |
 | :--- | :--- | :--- |
-| Create | `docs/designs/tooling_modernization.md` | PR 0 |
-| Create | `docs/designs/README.md` | PR 0 |
+| Create | `docs/designs/tooling_modernization.md` | PR 0, PR 1 *(links)*, PR 2 *(links)*, PR 4 *(links)*, PR 5 *(status)* |
+| Create | `docs/designs/README.md` | PR 0, PR 5 *(status)* |
 | Create | `pyproject.toml` | PR 1, PR 2 |
 | Create | `.pre-commit-config.yaml` | PR 2 |
 | Create | `.github/workflows/docs.yml` | PR 5 |
@@ -413,7 +413,7 @@ Files touched across multiple PRs appear once below. Existing files use relative
 #### PR 0 — Design Document and Design Index
 
 1.  **`docs/designs/tooling_modernization.md`** *(Create — Documentation)*: Commit this design document outside `docs/source/` so Sphinx builds and PyPI sdists exclude it.
-2.  **`docs/designs/README.md`** *(Create — Documentation)*: Create the single design index (`NG9` in [`python_version_policy.md`](./python_version_policy.md)) listing `./python_version_policy.md` (status: `Implemented — Living Policy`) and `./tooling_modernization.md` (status: `Approved` on merge; update to `Implemented` after `PR 5`), with date, author, and one-line scope. **Important:** phrase `tooling_modernization.md`'s scope without the word `conda` (e.g., *"PEP 621/639 packaging, `ruff`, single official PyPI distribution channel, Sphinx `9.2.0`, and GitHub Pages mirror"*) so `PR 3`'s `git grep -i conda` check passes.
+2.  **`docs/designs/README.md`** *(Create — Documentation)*: Create the single design index (`NG9` in [`python_version_policy.md`](./python_version_policy.md)) documenting that all non-superseded designs are living documents kept in sync with `/egm-drift` (`Draft`, `Approved`, `Active`, `Superseded`—linking any superseded design to its replacement), listing `./python_version_policy.md` (`Active`) and `./tooling_modernization.md` (`Approved`; update both files to `Active` in `PR 5`), with date, author, and one-line scope. **Important:** phrase `tooling_modernization.md`'s scope without the word `conda` (e.g., *"PEP 621/639 packaging, `ruff`, single official PyPI distribution channel, Sphinx `9.2.0`, and GitHub Pages mirror"*) so `PR 3`'s `git grep -i conda` check passes.
 3.  **[`CONTRIBUTING.md`](../../CONTRIBUTING.md)** *(Modify — Documentation)*: Under `## Maintainer Documentation`, add a relative Markdown link to `./docs/designs/README.md` alongside the existing living-policy link (let `docs/designs/README.md` index individual designs rather than maintaining a three-way link list).
 4.  **[`docs/source/contributing.rst`](../source/contributing.rst)** *(Modify — Documentation)*: Under `Maintainer documentation`, add an anonymous absolute link (`https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/README.md` with `__`) so links do not return HTTP 404 on Read the Docs or GitHub Pages and avoid Sphinx `-W` duplicate-target warnings.
 5.  **[`python_version_policy.md`](./python_version_policy.md)** *(Modify — Living Policy Doc)*: Update `G6` ("one living document"), `NG9` (index deferral note), and `L240`'s parenthetical to include `docs/designs/README.md`.
@@ -538,6 +538,7 @@ Files touched across multiple PRs appear once below. Existing files use relative
     *   *Rationale:* Keeps SHA-pinned GitHub Actions on scheduled security and Node.js-runtime updates using Conventional Commits titles, without partially bumping `pre-commit` out of sync with `noxfile.py`.
 46. **[`docs/source/contributing.rst`](../source/contributing.rst)** *(Modify — Contributor Docs)*: Under `Testing on multiple Python versions` (or `Documenting your code`), note that `.github/workflows/docs.yml` validates and deploys the GitHub Pages mirror while unit and lint checks remain local pending `NG4`.
 47. **[`python_version_policy.md`](./python_version_policy.md)** *(Modify — Living Policy Doc)*: Add `.github/workflows/docs.yml` to §5 Canonical File Inventory and the EOL Python drop checklist.
+48. **[`docs/designs/README.md`](./README.md)** and **`docs/designs/tooling_modernization.md`** *(Modify — Living Design Status)*: Update `tooling_modernization.md`'s status from `Approved` to `Active` in both files once rollout completes.
 
 ### Verification Plan
 
