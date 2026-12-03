@@ -462,3 +462,10 @@ branch has not actually been merged.
 The branch will still exist on GitHub, so to delete it there do::
 
     git push origin --delete shiny-new-feature
+
+
+Maintainer documentation
+========================
+
+* `Release procedure <https://github.com/pydata/pydata-google-auth/blob/main/release-procedure.md>`__
+* `Python version support policy <https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/python_version_policy.md>`__

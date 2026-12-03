@@ -1,6 +1,22 @@
 Changelog
 =========
 
+.. _changelog-unreleased:
+
+Unreleased
+----------
+
+- Drop support for Python 3.9 and 3.10; add support for Python 3.14 and 3.15
+- Declare ``google-auth[requests]`` and ``oauthlib`` explicitly and drop ``<3.0dev`` upper bound on ``google-auth``
+- Raise minimum dependency bounds (``google-auth >= 2.49.1``, ``google-auth-oauthlib >= 1.0.0``, ``oauthlib >= 4.0.1``) and add CVE-motivated transitive floors (``requests >= 2.33.0``, ``certifi >= 2026.10.18``, ``cryptography >= 50.0.0``, ``idna >= 3.15``, ``pyasn1 >= 0.6.5``, ``urllib3 >= 2.8.0``)
+
+.. _changelog-1.9.1:
+
+1.9.1 / (2025-01-23)
+--------------------
+
+- Make OAuth landing page more generic and add ``bqsql`` alias (:issue:`79`)
+
 .. _changelog-1.9.0:
 
 1.9.0 / (2024-11-21)

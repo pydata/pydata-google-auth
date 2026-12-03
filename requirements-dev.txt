@@ -1,5 +1,0 @@
-flake8
-nox
-pytest
-pyfakefs
-setuptools

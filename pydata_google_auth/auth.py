@@ -39,11 +39,8 @@ AUTH_URI_KWARGS = {
 }
 
 
-def _run_webapp(flow, redirect_uri=None, **kwargs):
-    if redirect_uri:
-        flow.redirect_uri = redirect_uri
-    else:
-        flow.redirect_uri = flow._OOB_REDIRECT_URI
+def _run_webapp(flow, redirect_uri, **kwargs):
+    flow.redirect_uri = redirect_uri
 
     auth_url, _ = flow.authorization_url(**kwargs)
     authorization_prompt_message = (
@@ -229,7 +226,7 @@ def get_application_default_credentials(scopes):
     """
     try:
         credentials, project = google.auth.default(scopes=scopes)
-    except (google.auth.exceptions.DefaultCredentialsError, IOError) as exc:
+    except (google.auth.exceptions.DefaultCredentialsError, OSError) as exc:
         logger.debug("Error getting default credentials: {}".format(str(exc)))
         return None, None
 
