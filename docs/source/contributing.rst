@@ -29,7 +29,7 @@ Bug reports and enhancement requests
 Bug reports are an important part of making *pydata-google-auth* more stable.  Having a complete bug report
 will allow others to reproduce the bug and provide insight into fixing it.  Because many versions of
 *pydata-google-auth* are supported, knowing version information will also identify improvements made since
-previous versions. Trying the bug-producing code out on the *master* branch is often a worthwhile exercise
+previous versions. Trying the bug-producing code out on the *main* branch is often a worthwhile exercise
 to confirm the bug still exists.  It is also worth searching existing bug reports and pull requests
 to see if the issue has already been reported and/or fixed.
 
@@ -100,7 +100,7 @@ want to clone your fork to your machine::
 
     git clone git@github.com:your-user-name/pydata-google-auth.git pydata-google-auth-yourname
     cd pydata-google-auth-yourname
-    git remote add upstream git://github.com/pydata/pydata-google-auth.git
+    git remote add upstream https://github.com/pydata/pydata-google-auth.git
 
 This creates the directory `pydata-google-auth-yourname` and connects your repository to
 the upstream (main project) *pydata-google-auth* repository.
@@ -108,12 +108,12 @@ the upstream (main project) *pydata-google-auth* repository.
 The testing suite will run automatically on CircleCI once your pull request is submitted.
 However, if you wish to run the test suite on a branch prior to submitting the pull request,
 then CircleCI needs to be hooked up to your GitHub repository.  Instructions for doing so
-are `here <https://circleci.com/docs/2.0/getting-started/>`__..
+are `here <https://circleci.com/docs/2.0/getting-started/>`__.
 
 Creating a branch
 -----------------
 
-You want your master branch to reflect only production-ready code, so create a
+You want your main branch to reflect only production-ready code, so create a
 feature branch for making your changes. For example::
 
     git branch shiny-new-feature
@@ -128,12 +128,12 @@ changes in this branch specific to one bug or feature so it is clear
 what the branch brings to *pydata-google-auth*. You can have many shiny-new-features
 and switch in between them using the git checkout command.
 
-To update this branch, you need to retrieve the changes from the master branch::
+To update this branch, you need to retrieve the changes from the main branch::
 
     git fetch upstream
-    git rebase upstream/master
+    git rebase upstream/main
 
-This will replay your commits on top of the latest pydata-google-auth git master.  If this
+This will replay your commits on top of the latest pydata-google-auth git main.  If this
 leads to merge conflicts, you must resolve these before submitting your pull
 request.  If you have uncommitted changes, you will need to ``stash`` them prior
 to updating.  This will effectively store your changes and they can be reapplied
@@ -153,16 +153,17 @@ Create a new conda environment and install the necessary dependencies
 .. code-block:: shell
 
    $ conda create -n my-env --channel conda-forge  \
+         google-auth \
          google-auth-oauthlib \
-         google-api-python-client \
-         google-auth-httplib2
-   $ source activate my-env
+         oauthlib \
+         requests
+   $ conda activate my-env
 
 Install pydata-google-auth in development mode
 
 .. code-block:: shell
 
-    $ python setup.py develop
+    $ pip install -e .
 
 Pip & virtualenv
 ~~~~~~~~~~~~~~~~
@@ -210,16 +211,16 @@ Python (PEP8)
 There are several tools to ensure you abide by this standard. Here are *some* of
 the more common ``PEP8`` issues:
 
-  - we restrict line-length to 79 characters to promote readability
+  - code is formatted with ``black`` (88-character line length)
   - passing arguments should have spaces after commas, e.g. ``foo(arg1, arg2, kw1='bar')``
 
 CircleCI will run the `flake8 <http://pypi.python.org/pypi/flake8>`_ tool and
 the `'black' code formatting tool <https://black.readthedocs.io/>`_ to report
 any stylistic errors in your code. Therefore, it is helpful before submitting
-code to run the check yourself on the diff::
+code to run the checks yourself::
 
    black .
-   git diff master | flake8 --diff
+   flake8 pydata_google_auth tests
 
 Backwards Compatibility
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -252,7 +253,7 @@ The tests can then be run directly inside your Git clone (without having to
 install *pydata-google-auth*) by typing::
 
     pytest tests/unit
-    pytest tests/system.py
+    pytest tests/system
 
 The tests suite is exhaustive and takes around 20 minutes to run.  Often it is
 worth running only a subset of tests first around your changes before running the
@@ -286,7 +287,7 @@ directory.
 Documenting your code
 ---------------------
 
-Changes should be reflected in the release notes located in ``doc/source/changelog.rst``.
+Changes should be reflected in the release notes located in ``docs/source/changelog.rst``.
 This file contains an ongoing change log.  Add an entry to this file to document your fix,
 enhancement or (unavoidable) breaking change.  Make sure to include the GitHub issue number
 when adding your entry (using `` :issue:`1234` `` where `1234` is the issue/pull request number).
@@ -331,17 +332,16 @@ Finally, commit your changes to your local repository with an explanatory messag
 uses a convention for commit message prefixes and layout.  Here are
 some common prefixes along with general guidelines for when to use them:
 
-    * ENH: Enhancement, new functionality
-    * BUG: Bug fix
-    * DOC: Additions/updates to documentation
-    * TST: Additions/updates to tests
-    * BLD: Updates to the build process/scripts
-    * PERF: Performance improvement
-    * CLN: Code cleanup
+    * feat: New feature or functionality (including Python version updates)
+    * fix: Bug fix
+    * docs: Additions/updates to documentation
+    * test: Additions/updates to tests
+    * build: Updates to the build process/scripts
+    * perf: Performance improvement
+    * chore: Maintenance and code cleanup
 
 The following defines how a commit message should be structured.  Please reference the
-relevant GitHub issues in your commit message using GH1234 or #1234.  Either style
-is fine, but the former is generally preferred:
+relevant GitHub issues in your commit message using ``#1234``:
 
     * a subject line with `< 80` chars.
     * One blank line.
@@ -364,9 +364,9 @@ your commits::
 Where # is the number of commits you want to combine.  Then you can pick the relevant
 commit message and discard others.
 
-To squash to the master branch do::
+To squash to the main branch do::
 
-    git rebase -i master
+    git rebase -i main
 
 Use the ``s`` option on a commit to ``squash``, meaning to keep the commit messages,
 or ``f`` to ``fixup``, meaning to merge the commit messages.
@@ -395,8 +395,8 @@ like::
 
     origin  git@github.com:yourname/pydata-google-auth.git (fetch)
     origin  git@github.com:yourname/pydata-google-auth.git (push)
-    upstream        git://github.com/pydata/pydata-google-auth.git (fetch)
-    upstream        git://github.com/pydata/pydata-google-auth.git (push)
+    upstream        https://github.com/pydata/pydata-google-auth.git (fetch)
+    upstream        https://github.com/pydata/pydata-google-auth.git (push)
 
 Now your code is on GitHub, but it is not yet a part of the *pydata-google-auth* project.  For that to
 happen, a pull request needs to be submitted on GitHub.
@@ -412,7 +412,7 @@ double check your branch changes against the branch it was based on:
 #. Navigate to your repository on GitHub -- https://github.com/your-user-name/pydata-google-auth
 #. Click on ``Branches``
 #. Click on the ``Compare`` button for your feature branch
-#. Select the ``base`` and ``compare`` branches, if necessary. This will be ``master`` and
+#. Select the ``base`` and ``compare`` branches, if necessary. This will be ``main`` and
    ``shiny-new-feature``, respectively.
 
 Finally, make the pull request
@@ -420,8 +420,8 @@ Finally, make the pull request
 
 If everything looks good, you are ready to make a pull request.  A pull request is how
 code from a local repository becomes available to the GitHub community and can be looked
-at and eventually merged into the master version.  This pull request and its associated
-changes will eventually be committed to the master branch and available in the next
+at and eventually merged into the main version.  This pull request and its associated
+changes will eventually be committed to the main branch and available in the next
 release.  To submit a pull request:
 
 #. Navigate to your repository on GitHub
@@ -445,12 +445,12 @@ Delete your merged branch (optional)
 ------------------------------------
 
 Once your feature branch is accepted into upstream, you'll probably want to get rid of
-the branch. First, merge upstream master into your branch so git knows it is safe to
+the branch. First, merge upstream main into your branch so git knows it is safe to
 delete your branch::
 
     git fetch upstream
-    git checkout master
-    git merge upstream/master
+    git checkout main
+    git merge upstream/main
 
 Then you can just do::
 
