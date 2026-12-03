@@ -22,9 +22,16 @@ import nox
 BLACK_VERSION = "black==22.12.0"
 BLACK_PATHS = ["docs", "pydata_google_auth", "tests", "noxfile.py", "setup.py"]
 
-DEFAULT_PYTHON_VERSION = "3.10"
-SYSTEM_TEST_PYTHON_VERSIONS = ["3.9", "3.13"]
-UNIT_TEST_PYTHON_VERSIONS = ["3.9", "3.10", "3.11", "3.12", "3.13"]
+UNIT_TEST_PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15"]
+_SORTED_PYTHON_VERSIONS = sorted(
+    UNIT_TEST_PYTHON_VERSIONS,
+    key=lambda v: tuple(int(p) for p in v.split(".")),
+)
+DEFAULT_PYTHON_VERSION = _SORTED_PYTHON_VERSIONS[0]
+SYSTEM_TEST_PYTHON_VERSIONS = [
+    _SORTED_PYTHON_VERSIONS[0],
+    _SORTED_PYTHON_VERSIONS[-1],
+]
 
 CURRENT_DIRECTORY = pathlib.Path(__file__).parent.absolute()
 
@@ -47,13 +54,25 @@ def lint(session):
     Returns a failure if the linters find linting errors or sufficiently
     serious code quality issues.
     """
-    session.install("flake8", BLACK_VERSION)
+    session.install("flake8", BLACK_VERSION, "google-cloud-testutils>=1.7.1")
+    session.install("--no-deps", "-e", ".")
     session.run(
         "black",
         "--check",
         *BLACK_PATHS,
     )
     session.run("flake8", "pydata_google_auth", "tests")
+    constraints_path = str(
+        CURRENT_DIRECTORY / "testing" / f"constraints-{session.python}.txt"
+    )
+    session.run(
+        "lower-bound-checker",
+        "check",
+        "--package-name",
+        "pydata-google-auth",
+        "--constraints-file",
+        constraints_path,
+    )
 
 
 @nox.session(python=DEFAULT_PYTHON_VERSION)
@@ -88,6 +107,8 @@ def default(session):
     )
 
     session.install("-e", ".", "-c", constraints_path)
+    session.run("python", "-m", "pip", "list")
+    session.run("python", "-m", "pip", "check")
 
     # Run py.test against the unit tests.
     session.run(
@@ -136,6 +157,8 @@ def system(session):
         constraints_path,
     )
     session.install("-e", ".", "-c", constraints_path)
+    session.run("python", "-m", "pip", "list")
+    session.run("python", "-m", "pip", "check")
 
     # Run py.test against the system tests.
     session.run(

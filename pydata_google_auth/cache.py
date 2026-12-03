@@ -8,6 +8,8 @@ import os.path
 import stat
 import tempfile
 
+import google.auth.exceptions
+import google.auth.transport.requests
 import google.oauth2.credentials
 from google.oauth2 import service_account
 
