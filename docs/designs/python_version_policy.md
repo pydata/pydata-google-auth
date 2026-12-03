@@ -10,7 +10,7 @@
 
 ## Overview
 
-`pydata-google-auth` is an authentication helper library (six runtime modules plus `version.py` under `pydata_google_auth/`) published on PyPI and mirrored to [`conda-forge/pydata-google-auth-feedstock`](https://github.com/conda-forge/pydata-google-auth-feedstock/). This living document is both the design record and standing maintainer runbook for:
+`pydata-google-auth` is an authentication helper library (six runtime modules plus `version.py` under `pydata_google_auth/`) published on PyPI (its sole official distribution channel). This living document is both the design record and standing maintainer runbook for:
 
 1.  **Supported Python versions:** Following the [Google Cloud Supported Python Versions policy](https://docs.cloud.google.com/python/docs/supported-python-versions) (which delegates its active and maintenance version list to the [CPython Release Schedule](https://devguide.python.org/versions/#supported-versions)) rather than Scientific Python [SPEC 0](https://scientific-python.org/specs/spec-0000/), preserving CPython's five-year support window for downstream libraries such as `bigframes`.
 2.  **Minimum dependency floors and CVE audits:** Declaring every direct runtime import in [`setup.py`](../../setup.py) without speculative upper bounds, adding annotated transitive CVE overrides when needed to clear reported advisories under lowest-version resolution, and running periodic isolated `pip-audit` checks with `uv`.
@@ -31,7 +31,7 @@ Prior to this document, `pydata-google-auth` had no written policy or checklist 
 ## Goals
 
 *   **G1 — Authoritative version policy:** Document Google Cloud's policy alignment (and why SPEC 0 is excluded) with non-binding, best-effort triggers for adding and dropping Python versions.
-*   **G2 — Repeatable maintainer runbook:** List every file, prerequisite, and local verification command needed to add a Python version, drop an end-of-life (EOL) Python version, or audit and raise minimum dependency bounds, including post-release `conda-forge` mirroring.
+*   **G2 — Repeatable maintainer runbook:** List every file, prerequisite, and local verification command needed to add a Python version, drop an end-of-life (EOL) Python version, or audit and raise minimum dependency bounds.
 *   **G3 — Complete direct dependency metadata:** Declare all three direct third-party imports in `setup.py` (`google-auth[requests]`, `google-auth-oauthlib`, and `oauthlib`, leaving `google.colab` optional), add missing explicit submodule imports in `cache.py`, remove the dead `_OOB_REDIRECT_URI` fallback in `auth.py` broken by `google-auth-oauthlib >= 1.0.0`, and drop `<3.0dev` on `google-auth`.
 *   **G4 — Zero-CVE lowest-resolved floors:** Apply the `2026-12-02` `pip-audit` pass so the lowest resolvable Python `3.11+` runtime graph stops pulling `setuptools` or `six` and clears reported vulnerabilities (`0` known advisories), using annotated transitive CVE overrides in `INSTALL_REQUIRES` where parent floors are not yet high enough.
 *   **G5 — Automated lower-bound parity in `nox`:** Reuse `google-cloud-testutils` (`lower-bound-checker`) inside `nox -s lint` to check `setup.py` lower bounds against `testing/constraints-<min>.txt`, retain empty per-version placeholder files (`testing/constraints-<other>.txt`), and log installed packages (`pip list` / `pip check`) in unit sessions.
@@ -83,7 +83,7 @@ None.
 
 ### CUJ 5: Installing on Supported vs. EOL Downstream Environments
 
-*   **Given:** A new wheel and sdist are published to PyPI and mirrored asynchronously to `conda-forge/pydata-google-auth-feedstock`.
+*   **Given:** A new wheel and sdist are published to PyPI.
 *   **When:** A downstream user installs `pydata-google-auth` on a supported Python `>= <min>` environment (including a fresh Python venv without `setuptools`) or on an EOL Python `< <min>` environment.
 *   **Then:** On supported Python, installation succeeds without `setuptools`, installs all required runtime packages, and imposes no `<next-major` cap on `google-auth` from `pydata-google-auth`. On EOL Python, `pip` honors `Requires-Python` and retains the last compatible un-yanked release (`1.9.1` for Python `3.9`/`3.10`).
 
@@ -113,7 +113,7 @@ flowchart LR
     UV -. Add/drop runtime check .-> LowestTest["Ephemeral venv unit test (min & max)"]
     Audit -. Bump parent or add CVE override .-> Setup
 
-    Setup --> Dist["Build sdist and wheel for PyPI and conda-forge"]
+    Setup --> Dist["Build sdist and wheel for PyPI"]
     Lint -. Legacy non-blocking .-> CI["CircleCI (thekevjames/nox, slated for migration)"]
     UnitMin -. Legacy non-blocking .-> CI
 ```
@@ -130,7 +130,7 @@ flowchart LR
 | **Add new Python (`<new>`)** | CPython `<new>.0` GA is published *(no need to wait if upstream wheels exist)*. | Direct dependencies and binary wheels for compiled transitives resolve on `<new>`; `python<new>` passes lowest-graph and latest unit checks. | `feat:` minor bump (`1.X.0`) with entry in `docs/source/changelog.rst`. |
 | **Raise dependency floor** | Periodic `pip-audit` reports an advisory, or Python update requires a newer floor. | Verified installable at new floor on `<min>` and `<max>`; `nox -s lint` and `nox -s unit-<min>` pass. | `feat:` minor bump (`1.X.0`), **not** a breaking change; record raised floors, advisory IDs, or pruned overrides in `docs/source/changelog.rst`. |
 
-*   **Definition of "installable":** (1) Present on PyPI (`conda-forge` alignment is post-release and non-blocking), (2) binary wheels available on the maintainer's host platform for compiled transitives (avoiding unexpected C/Rust source builds), and (3) `nox -s unit-<min>` passes with `python -m pip check` exiting `0`, plus runtime import verification in a clean venv without `setuptools`.
+*   **Definition of "installable":** (1) Present on PyPI, (2) binary wheels available on the maintainer's host platform for compiled transitives (avoiding unexpected C/Rust source builds), and (3) `nox -s unit-<min>` passes with `python -m pip check` exiting `0`, plus runtime import verification in a clean venv without `setuptools`.
 *   **Cleanup scope during Python drops:**
     *   *Included:* `sys.version_info` branches for dropped versions, `python_version`-gated backports, `try/except ImportError` fallbacks for stdlib modules present in `<new-min>`, dead code broken by bumped minimums, and obsolete compatibility idioms.
     *   *Excluded:* Removing deprecated public API parameters (e.g., `auth_local_webserver`).
@@ -163,7 +163,7 @@ Verified on `2026-12-02` with `uv pip compile --resolution=lowest --no-build` (1
 | Direct | `google-auth[requests] >= 2.49.1` | `google-auth==2.49.1` | `2026-03-12` | Removes `rsa` (`setuptools`, `six`, `cachetools` already removed); provides `[requests]`. `<3.0dev` cap removed. |
 | Direct | `google-auth-oauthlib >= 1.0.0` | `google-auth-oauthlib==1.0.0` | `2023-02-07` | First `1.x` release; removes `six` and deprecated OOB flow (`_OOB_REDIRECT_URI`). |
 | Direct | `oauthlib >= 4.0.1` | `oauthlib==4.0.1` | `2026-10-31` | Direct import (`auth.py`); fixes `PYSEC-2026-4114` (`4.0.0`), `CVE-2026-49272` (`4.0.1`). |
-| Transitive CVE override | `requests >= 2.33.0` | `requests==2.33.0` | `2026-03-25` | Parent: `google-auth[requests]` (`>=2.30.0`). Fixes `PYSEC-2023-74`, `PYSEC-2026-1872`, `PYSEC-2026-1873`, `PYSEC-2026-2275`. Also mirrors explicit `conda-forge` runtime dep. |
+| Transitive CVE override | `requests >= 2.33.0` | `requests==2.33.0` | `2026-03-25` | Parent: `google-auth[requests]` (`>=2.30.0`). Fixes `PYSEC-2023-74`, `PYSEC-2026-1872`, `PYSEC-2026-1873`, `PYSEC-2026-2275`. |
 | Transitive CVE override | `certifi >= 2026.10.18` | `certifi==2026.10.18` | `2026-10-18` | Parent: `requests`. Fixes `PYSEC-2023-135`, `PYSEC-2024-230`, `PYSEC-2026-4320`. |
 | Transitive CVE override | `cryptography >= 50.0.0` | `cryptography==50.0.0` | `2026-07-31` | Parent: `google-auth`. Fixes `PYSEC-2026-3552` (and 16 earlier advisories on `38.0.3`–`49.0.0`). |
 | Transitive CVE override | `idna >= 3.15` | `idna==3.15` | `2026-05-12` | Parent: `requests`. Fixes `PYSEC-2024-60`, `PYSEC-2026-215`. |
@@ -177,7 +177,7 @@ Unpinned transitives resolved with zero advisories on `2026-12-02` (re-verified 
 *   **Upper bounds:** Omit speculative `<next-major` / `<=` caps. Add an upper cap only for a verified incompatibility, paired with a comment linking the upstream issue and removal condition. *(Note: `google-auth-oauthlib` `1.5.0` currently imposes its own `google-auth < 3.0.0` cap upstream; dropping `<3.0dev` here avoids double-locking `pydata-google-auth` once upstream lifts it.)*
 *   **Transitive CVE overrides:** Raise parent direct dependency floors first. When upstream has not raised its floor, place the transitive package under `# Transitive CVE overrides` inside `INSTALL_REQUIRES` with a standalone `#` comment citing advisory IDs (`PYSEC`/`CVE`/`GHSA`), parent dependency, and removal condition (*remove if parent requires `>= X` or drops the package*). **Expect overrides to be long-lived:** conservative upstreams (`requests`, `google-auth`) rarely bump minimum bounds for routine advisories. Re-check and prune obsolete overrides manually in both `setup.py` and `testing/constraints-<min>.txt` during periodic audits (no automated expiry script per `NG5`).
 *   **Inline comment discipline:** Keep inline headers in `setup.py` and `testing/constraints-<min>.txt` to a 1–2 line pointer to this document (plus the immediate `lower-bound-checker` syntax notes inside `testing/constraints-<min>.txt`) rather than duplicating multi-point rulebooks across files.
-*   **PEP 508 markers (future exception):** Zero `python_version` markers exist today. If a future bump produces incompatible minimum bounds across supported Python versions, add `; python_version ...` markers in `setup.py` and revisit `lower-bound-checker` (see [§3](#3-lower-bound-parity-checking-and-nox-sessions)) plus `conda-forge` `noarch: python` selectors.
+*   **PEP 508 markers (future exception):** Zero `python_version` markers exist today. If a future bump produces incompatible minimum bounds across supported Python versions, add `; python_version ...` markers in `setup.py` and revisit `lower-bound-checker` (see [§3](#3-lower-bound-parity-checking-and-nox-sessions)).
 
 ### 3. Lower-Bound Parity Checking and `nox` Sessions
 
@@ -238,9 +238,8 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 | [`docs/source/changelog.rst`](../source/changelog.rst) | User-visible release notes | Every user-visible change / release | `nox -s docs` |
 | [`docs/source/install.rst`](../source/install.rst) | `Supported Python Versions` note and direct dependencies list | Policy or direct-dep change | `nox -s docs` |
 | [`CONTRIBUTING.md`](../../CONTRIBUTING.md) & [`docs/source/contributing.rst`](../source/contributing.rst) | Links to maintainer docs (`release-procedure.md`, [`docs/designs/README.md`](./README.md), this file) | New maintainer doc added | `nox -s docs` (for `.rst`) |
-| [`release-procedure.md`](../../release-procedure.md) | Release steps, `pip-audit` pointer, `conda-forge` mirroring reminder | Release workflow change | Manual link check |
+| [`release-procedure.md`](../../release-procedure.md) | Release steps, `pip-audit` pointer | Release workflow change | Manual link check |
 | [`.circleci/config.yml`](../../.circleci/config.yml) *(legacy, non-blocking)* | Legacy `unit-<ver>` + `lint` jobs on multi-Python `thekevjames/nox` | Removed/replaced during CI migration (`NG1`) | Deferred |
-| [`conda-forge/pydata-google-auth-feedstock`](https://github.com/conda-forge/pydata-google-auth-feedstock/) *(external)* | Recipe `python` bounds, direct deps (`requests`, `oauthlib` explicit), and active transitive CVE overrides | Every release with version or dependency changes | Feedstock CI (`pip check`) |
 
 #### Cross-Check Checklist (Living Runbook Summary)
 
@@ -265,8 +264,8 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 **Standalone minimum-dependency CVE audit:**
 1.  Follow [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit) for `<min>` and `<max>`, update `setup.py` + `testing/constraints-<min>.txt`, verify with `nox -s lint` and `nox -s unit-<min>`, and document changes in `docs/source/changelog.rst`.
 
-**Post-release:**
-1.  Follow [`release-procedure.md`](../../release-procedure.md) to publish to PyPI, then mirror Python bounds, direct dependencies (`requests` and `oauthlib` explicit), and active transitive CVE overrides to `conda-forge/pydata-google-auth-feedstock`.
+**Release:**
+1.  Follow [`release-procedure.md`](../../release-procedure.md) to publish to PyPI.
 
 ## Alternatives Considered
 
@@ -281,7 +280,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 *   **Reason for Rejection:** Python `3.9` (EOL `2025-10-31`) and `3.10` (EOL `2026-10-01`) fall outside the support policy; verification effort for EOL interpreters is excluded.
 
 ### Alternative 3: Direct-Only CVE Floors — No Transitive Overrides
-*   **Pros:** Minimal `INSTALL_REQUIRES` (3–4 entries), lowest solver-conflict and backtracking risk, minimal `conda-forge` mirroring.
+*   **Pros:** Minimal `INSTALL_REQUIRES` (3–4 entries), lowest solver-conflict and backtracking risk.
 *   **Cons:** Pre-populated environments holding old transitive pins are not forced past known CVEs, and `uv pip compile --resolution=lowest` + `pip-audit` reports unresolved advisories in `requests`, `certifi`, `cryptography`, `idna`, `pyasn1`, and `urllib3`.
 *   **Reason for Rejection:** Leaves known CVEs reachable in constrained/pre-populated installs; explicit transitive overrides are used instead to clear all reported advisories (`0` findings under `pip-audit`).
 
@@ -292,7 +291,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 
 ### Alternative 5: Two-Step Release (`1.10.0` Wide Floors + `1.11.0` Tight CVE Floors)
 *   **Pros:** Delivers `d74cb65` (`0600` credential-file permissions) in `1.10.0` without September–October 2026 dependency floors, so locked Python `3.11+` environments backtrack to `1.10.0` instead of `1.9.1`.
-*   **Cons:** Doubles release, tagging, changelog, and `conda-forge` feedstock churn during bootstrap and leaves a release with known vulnerable lower bounds permanently published on PyPI.
+*   **Cons:** Doubles release, tagging, and changelog churn during bootstrap and leaves a release with known vulnerable lower bounds permanently published on PyPI.
 *   **Reason for Rejection:** Avoids publishing an intermediate release with vulnerable lower bounds and extra release overhead; ships `d74cb65` and the zero-CVE floors together in a single release (`1.10.0`).
 
 ### Alternative 6: Lower `google-auth[requests] >= 2.16.0` with `rsa >= 4.7`
@@ -327,7 +326,6 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 | **Backtracking onto `1.9.1`** | Locked Python `3.11+` environments holding pre-September/October 2026 transitive pins (`oauthlib<4`, `cryptography<50`, `urllib3<2.8`, `pyasn1<0.6.5`, `certifi<2026.10.18`) backtrack to `1.9.1`, **missing commit `d74cb65`'s `0600` credential-file fix** (`#93`). | Single release bundling `d74cb65` with 32–78-day-old CVE floors (`NG4`). | Never yank `1.9.1`. If a critical consumer (e.g., `bigframes`) hits a solver conflict, publish a follow-up release adjusting the conflicting bound; yank only if uninstallable/broken. |
 | **Long-lived transitive CVE overrides** | `requests` and `google-auth` rarely raise minimum floors for routine advisories, so the 6 overrides act as long-lived pins (requiring updates on new CVEs and orphan risk if upstream drops a package). | New transitive advisory or upstream refactor. | Re-check parent `Requires-Dist` manually during periodic [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit) audits and prune obsolete entries from both `setup.py` and `testing/constraints-<min>.txt`. |
 | **Silent stale constraint pins** | `lower-bound-checker` uses `.issuperset()`, so forgetting to delete a pruned override pin in `testing/constraints-<min>.txt` still passes `nox -s lint`. | Removing an entry from `setup.py` `INSTALL_REQUIRES`. | Manually delete matching `==` lines whenever removing overrides; re-evaluate an exact-set check if overrides churn frequently. |
-| **`conda-forge` post-release lag** | `conda-forge` runs `pip check` against wheel `METADATA`; if a 32–45-day-old floor is not yet packaged on `conda-forge`, conda users wait on `1.9.1`. | Asynchronous post-release feedstock update. | Mirror Python bounds, explicit `requests` & `oauthlib`, and all active transitive overrides in `conda-forge/pydata-google-auth-feedstock` right after PyPI upload. |
 | **Uncapped `google-auth` (`<3.0dev` dropped)** | A breaking `google-auth 3.0` could break installed wheels once `google-auth-oauthlib` also lifts its `<3.0.0` cap. | `google-auth 3.0` release. | Run `nox -s unit-<other>` against latest PyPI releases during maintenance; add a verified upper bound in a patch release if an actual break occurs. |
 | **Unpinned transitives & mocked unit tests** | `unit-<min>` floats 5 unpinned transitives (`requests-oauthlib==0.7.0`, etc.); mocked unit tests skip live HTTP/OAuth flows. | Incompatibility in `requests-oauthlib==0.7.0` or `oauthlib 4.x`. | `test_oauth_flow_and_transport_offline_contract` in [`tests/unit/test_auth.py`](../../tests/unit/test_auth.py) exercises `InstalledAppFlow.authorization_url()` + `Request()` offline on every `unit-<ver>` run; run Stage 3 in [§4](#4-periodic-minimum-dependency-cve-audit-uv--pip-audit) against `<temp-dir>/lowest-<ver>.txt` on `<min>` and `<max>`. |
 | **Test-tool vs. runtime `-c` conflict** | `default(session)` applies `-c testing/constraints-<min>.txt` to both test tools (`pytest`, `pyfakefs`, `pytest-cov`) and `-e .`. | Runtime override incompatible with a test tool. | Decouple test-tool `session.install(...)` from `-c` if a solver conflict arises. |
@@ -338,7 +336,7 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 
 *   **Security:** Adopted `2026-12-02` lower bounds clear all 64 baseline advisories (`0` findings under `uvx pip-audit --no-deps --disable-pip --strict --aliases` on Python `3.11` and `3.15`).
 *   **Tooling overhead:** Cold `nox -s lint` requires network access to install `google-cloud-testutils` (and its transitives including `google-auth`/`cryptography`/`cffi`) plus PEP 517 build isolation for `pip install --no-deps -e .` (until `pyproject.toml` migration). Local `uv pip compile --resolution=lowest --no-build` measured `346 ms` (Python `3.11`) and `4 ms` warm-cache (`3.15`).
-*   **Rollout & rollback:** Publish a single feature release (`1.10.0`) with `Requires-Python: >=3.11`. Never yank `1.9.1`. Because PyPI forbids overwriting releases, handle downstream regressions via a follow-up release and mirrored `conda-forge` update.
+*   **Rollout & rollback:** Publish a single feature release (`1.10.0`) with `Requires-Python: >=3.11`. Never yank `1.9.1`. Because PyPI forbids overwriting releases, handle downstream regressions via a follow-up release.
 
 ## Additional Resources
 
@@ -349,7 +347,6 @@ Use **relative Markdown paths** in GitHub-rendered `.md` files and **full `https
 *   [`pip-audit` (PyPA)](https://pypi.org/project/pip-audit/)
 *   [Open Source Vulnerabilities (OSV)](https://osv.dev/)
 *   [`uv` documentation (Astral)](https://docs.astral.sh/uv/)
-*   [`conda-forge/pydata-google-auth-feedstock`](https://github.com/conda-forge/pydata-google-auth-feedstock/)
 *   Repository files: see [Canonical File Inventory](#5-canonical-file-inventory-and-living-runbook).
 
 ## Future Improvements
