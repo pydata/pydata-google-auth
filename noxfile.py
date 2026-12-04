@@ -302,8 +302,16 @@ def cover(session):
 def docs(session):
     """Build the docs for this library."""
 
-    session.install("-e", ".")
-    session.install("-r", os.path.join("docs", "requirements-docs.txt"))
+    session.install(
+        "--require-hashes",
+        "--no-deps",
+        "--only-binary",
+        ":all:",
+        "-r",
+        os.path.join("docs", "requirements-docs.lock"),
+    )
+    session.install("--no-build-isolation", "--no-deps", "--no-index", ".")
+    _log_and_check_env(session)
 
     shutil.rmtree(os.path.join("docs", "source", "_build"), ignore_errors=True)
     session.run(
