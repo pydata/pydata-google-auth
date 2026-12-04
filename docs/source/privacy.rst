@@ -31,8 +31,15 @@ caution when using this library on a shared machine**.
 Sharing user data
 ~~~~~~~~~~~~~~~~~
 
-The pydata-google-auth library only communicates with Google APIs. No user
-data is shared with PyData, NumFocus, or any other servers.
+The pydata-google-auth library only communicates with Google APIs. With the
+default ``use_local_webserver=True``, no user data is shared with PyData,
+NumFocus, or any other servers.
+
+When ``use_local_webserver=False`` and no ``redirect_uri`` is provided, Google
+redirects your browser to the :ref:`oauth-sign-in` page hosted on Read the Docs
+with the authorization code in the URL, exposing the code to Read the Docs. To
+avoid this, keep ``use_local_webserver=True`` or pass your own
+``redirect_uri``, ``client_id``, and ``client_secret``.
 
 Policies for application authors
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
