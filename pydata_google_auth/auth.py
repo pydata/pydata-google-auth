@@ -334,6 +334,12 @@ def get_user_credentials(
         If unable to get valid user credentials.
     """
 
+    if (client_id is None) != (client_secret is None):
+        raise exceptions.PyDataCredentialsError(
+            "Unable to get valid credentials: please provide both "
+            "client_id and client_secret, or neither."
+        )
+
     if client_id is None and client_secret is None:
         # Try to authenticate the user with Colab-based credentials, if possible.
         # The default_project ignored for colab credentials. It's not usually set,

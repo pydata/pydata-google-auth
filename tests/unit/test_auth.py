@@ -196,31 +196,8 @@ def test_oauth_flow_and_transport_offline_contract(module_under_test):
     assert callable(request)
 
 
-@pytest.mark.parametrize(
-    "client_id,client_secret,expected_client_id",
-    [
-        pytest.param(
-            "custom-client-id",
-            "custom-client-secret",
-            "custom-client-id",
-            id="client_id_and_secret",
-        ),
-        pytest.param(
-            "custom-client-id",
-            None,
-            "custom-client-id",
-            id="client_id_only",
-        ),
-        pytest.param(
-            None,
-            "custom-client-secret",
-            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
-            id="client_secret_only",
-        ),
-    ],
-)
 def test_get_user_credentials_skips_colab_when_client_credentials_provided(
-    monkeypatch, module_under_test, client_id, client_secret, expected_client_id
+    monkeypatch, module_under_test
 ):
     monkeypatch.setattr(
         module_under_test,
@@ -228,18 +205,46 @@ def test_get_user_credentials_skips_colab_when_client_credentials_provided(
         mock.Mock(side_effect=AssertionError("Colab auth should not be attempted")),
     )
     cached_credentials = _make_credentials(
-        scopes=TEST_SCOPES, client_id=expected_client_id
+        scopes=TEST_SCOPES, client_id="custom-client-id"
     )
     credentials_cache = _InMemoryCredentialsCache(cached_credentials)
 
     credentials = module_under_test.get_user_credentials(
         TEST_SCOPES,
-        client_id=client_id,
-        client_secret=client_secret,
+        client_id="custom-client-id",
+        client_secret="custom-client-secret",
         credentials_cache=credentials_cache,
     )
 
     assert credentials is cached_credentials
+
+
+@pytest.mark.parametrize(
+    "client_id,client_secret",
+    [
+        pytest.param("custom-client-id", None, id="client_id_only"),
+        pytest.param(None, "custom-client-secret", id="client_secret_only"),
+    ],
+)
+def test_get_user_credentials_raises_when_only_one_client_credential_provided(
+    monkeypatch, module_under_test, client_id, client_secret
+):
+    monkeypatch.setattr(
+        module_under_test,
+        "try_colab_auth_import",
+        mock.Mock(side_effect=AssertionError("Colab auth should not be attempted")),
+    )
+
+    with pytest.raises(
+        exceptions.PyDataCredentialsError,
+        match="please provide both client_id and client_secret, or neither",
+    ):
+        module_under_test.get_user_credentials(
+            TEST_SCOPES,
+            client_id=client_id,
+            client_secret=client_secret,
+            credentials_cache=_InMemoryCredentialsCache(),
+        )
 
 
 @pytest.mark.parametrize(
