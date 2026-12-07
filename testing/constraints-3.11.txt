@@ -1,15 +1,12 @@
-# Minimum dependency pins matching setup.py INSTALL_REQUIRES.
+# Minimum dependency pins matching pyproject.toml [project] dependencies.
 # Policy: docs/designs/python_version_policy.md
 #
 # google-cloud-testutils 1.7.1 (lower-bound-checker) rules:
 # - Place comments on standalone '#' lines above pins only (no inline '#').
 # - Omit extras such as '[requests]' (pip -c forbids extras).
-# - Use identical lowercase hyphenated package names as setup.py.
+# - Use identical lowercase hyphenated package names as pyproject.toml.
 # - Do not run 'lower-bound-checker update' (it strips comments).
 # - Remove stale pins manually when pruning overrides (.issuperset() allows extras).
-#
-# When releasing, mirror explicit 'requests', 'oauthlib', and active transitive
-# CVE overrides in conda-forge/pydata-google-auth-feedstock.
 #
 # Direct dependencies
 google-auth==2.49.1

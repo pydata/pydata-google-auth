@@ -1,10 +1,10 @@
-To build a local copy of the pydata-google-auth docs, install the programs in
-requirements-docs.txt and run 'make html'. If you use the conda package manager
-these commands suffice::
+To build a local copy of the ``pydata-google-auth`` documentation from the
+repository root, install ``nox`` and run (with Python 3.11 available):
 
-  git clone git@github.com:pydata/pydata-google-auth.git
-  cd pydata-google-docs/docs/source
-  conda create -n pydata-google-auth-docs --file ../requirements-docs.txt
-  source activate pydata-google-auth-docs
-  make html
-  open _build/html/index.html
+.. code-block:: shell
+
+    git clone git@github.com:pydata/pydata-google-auth.git
+    cd pydata-google-auth
+    nox -s docs
+
+The generated HTML output is written to ``docs/source/_build/html/index.html``.

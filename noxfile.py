@@ -15,12 +15,43 @@
 import os
 import pathlib
 import shutil
+import tarfile
+import zipfile
 
 import nox
 
+nox.needs_version = ">=2024.3.2"
+nox.options.default_venv_backend = "uv|virtualenv"
 
 BLACK_VERSION = "black==22.12.0"
-BLACK_PATHS = ["docs", "pydata_google_auth", "tests", "noxfile.py", "setup.py"]
+BLACK_PATHS = ["docs", "pydata_google_auth", "tests", "noxfile.py"]
+
+_VERSION_PARITY_SCRIPT = """\
+import ast
+import pathlib
+import sys
+import tomllib
+
+pyproject_path = pathlib.Path(sys.argv[1])
+version_path = pathlib.Path(sys.argv[2])
+pyproject_version = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))[
+    "project"
+]["version"]
+tree = ast.parse(version_path.read_text(encoding="utf-8"))
+module_version = None
+for node in tree.body:
+    if isinstance(node, ast.Assign):
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id == "__version__":
+                module_version = ast.literal_eval(node.value)
+if pyproject_version != module_version:
+    sys.exit(
+        f"Version mismatch: {pyproject_path.name} has {pyproject_version!r}, "
+        f"{version_path} has {module_version!r}"
+    )
+"""
+
+_FORBIDDEN_ARCHIVE_DIRS = frozenset({"docs", "tests", "testing", "__pycache__"})
 
 UNIT_TEST_PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15"]
 _SORTED_PYTHON_VERSIONS = sorted(
@@ -39,12 +70,32 @@ nox.options.sessions = [
     "unit",
     "cover",
     "lint",
-    "lint_setup_py",
+    "lint_packaging",
     "docs",
 ]
 
 # Error if a python version is missing
 nox.options.error_on_missing_interpreters = True
+
+
+def _log_and_check_env(session):
+    """Log installed packages and validate dependency integrity."""
+    if session.venv_backend == "uv":
+        venv_location = str(session.virtualenv.location)
+        session.run("uv", "pip", "list", "--python", venv_location, external=True)
+        session.run("uv", "pip", "check", "--python", venv_location, external=True)
+    else:
+        session.run("python", "-m", "pip", "list")
+        session.run("python", "-m", "pip", "check")
+
+
+def _assert_no_forbidden_members(session, archive_name, member_paths):
+    for member in member_paths:
+        parts = member.split("/")
+        if member.endswith(".pyc") or any(
+            part in _FORBIDDEN_ARCHIVE_DIRS for part in parts
+        ):
+            session.error(f"Forbidden entry in {archive_name}: {member}")
 
 
 @nox.session(python=DEFAULT_PYTHON_VERSION)
@@ -62,6 +113,13 @@ def lint(session):
         *BLACK_PATHS,
     )
     session.run("flake8", "pydata_google_auth", "tests")
+    session.run(
+        "python",
+        "-c",
+        _VERSION_PARITY_SCRIPT,
+        str(CURRENT_DIRECTORY / "pyproject.toml"),
+        str(CURRENT_DIRECTORY / "pydata_google_auth" / "version.py"),
+    )
     constraints_path = str(
         CURRENT_DIRECTORY / "testing" / f"constraints-{session.python}.txt"
     )
@@ -86,10 +144,64 @@ def blacken(session):
 
 
 @nox.session(python=DEFAULT_PYTHON_VERSION)
-def lint_setup_py(session):
-    """Verify that setup.py is valid (including RST check)."""
-    session.install("docutils", "pygments")
-    session.run("python", "setup.py", "check", "--restructuredtext", "--strict")
+def lint_packaging(session):
+    """Build sdist and wheel in a temp directory and verify metadata and contents."""
+    session.install("build>=1.2.0", "twine>=6.1.0")
+    build_dir = pathlib.Path(session.create_tmp()) / "dist"
+    shutil.rmtree(build_dir, ignore_errors=True)
+    build_dir.mkdir(parents=True)
+
+    build_cmd = ["python", "-m", "build", "--outdir", str(build_dir)]
+    if session.venv_backend == "uv":
+        build_cmd.extend(["--installer", "uv"])
+    session.run(*build_cmd)
+
+    sdists = sorted(build_dir.glob("*.tar.gz"))
+    wheels = sorted(build_dir.glob("*.whl"))
+    if len(sdists) != 1 or len(wheels) != 1:
+        session.error(
+            f"Expected 1 sdist and 1 wheel in {build_dir}, "
+            f"found {len(sdists)} sdist(s) and {len(wheels)} wheel(s)"
+        )
+
+    sdist, wheel = sdists[0], wheels[0]
+    session.run("twine", "check", "--strict", str(sdist), str(wheel))
+
+    if not sdist.name.startswith("pydata_google_auth-"):
+        session.error(f"Unexpected sdist filename: {sdist.name}")
+    sdist_prefix = sdist.name[: -len(".tar.gz")]
+    with tarfile.open(sdist, "r:gz") as tf:
+        sdist_members = tf.getnames()
+    sdist_set = set(sdist_members)
+    for required in ("pyproject.toml", "README.rst", "LICENSE.txt"):
+        expected = f"{sdist_prefix}/{required}"
+        if expected not in sdist_set:
+            session.error(f"Missing {expected} in {sdist.name}")
+    if not any(
+        m.startswith(f"{sdist_prefix}/pydata_google_auth/") and m.endswith(".py")
+        for m in sdist_members
+    ):
+        session.error(f"Missing pydata_google_auth/*.py in {sdist.name}")
+    sdist_rel_members = [
+        m[len(sdist_prefix) + 1 :] if m.startswith(f"{sdist_prefix}/") else m
+        for m in sdist_members
+    ]
+    _assert_no_forbidden_members(session, sdist.name, sdist_rel_members)
+
+    with zipfile.ZipFile(wheel) as zf:
+        wheel_members = zf.namelist()
+    if not any(
+        m.startswith("pydata_google_auth/") and m.endswith(".py") for m in wheel_members
+    ):
+        session.error(f"Missing pydata_google_auth/*.py in {wheel.name}")
+    if not any(
+        len(m.split("/")) == 3
+        and m.split("/")[0].endswith(".dist-info")
+        and m.endswith("/licenses/LICENSE.txt")
+        for m in wheel_members
+    ):
+        session.error(f"Missing *.dist-info/licenses/LICENSE.txt in {wheel.name}")
+    _assert_no_forbidden_members(session, wheel.name, wheel_members)
 
 
 def default(session):
@@ -107,8 +219,7 @@ def default(session):
     )
 
     session.install("-e", ".", "-c", constraints_path)
-    session.run("python", "-m", "pip", "list")
-    session.run("python", "-m", "pip", "check")
+    _log_and_check_env(session)
 
     # Run py.test against the unit tests.
     session.run(
@@ -157,8 +268,7 @@ def system(session):
         constraints_path,
     )
     session.install("-e", ".", "-c", constraints_path)
-    session.run("python", "-m", "pip", "list")
-    session.run("python", "-m", "pip", "check")
+    _log_and_check_env(session)
 
     # Run py.test against the system tests.
     session.run(
