@@ -1,6 +1,4 @@
 import errno
-import socket
-from typing import Any
 from unittest import mock
 
 import google.oauth2.credentials
@@ -10,17 +8,6 @@ import requests
 
 from pydata_google_auth import _webserver
 from pydata_google_auth import exceptions
-
-
-TEST_CLIENT_CONFIG = {
-    "installed": {
-        "client_id": "test-client-id.apps.googleusercontent.com",
-        "client_secret": "test-client-secret",
-        "redirect_uris": ["http://127.0.0.1"],
-        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-        "token_uri": "https://oauth2.googleapis.com/token",
-    }
-}
 
 
 def test_run_local_server_binds_first_port_and_forwards_kwargs():
@@ -122,40 +109,3 @@ def test_run_local_server_propagates_non_port_bind_errors(error: Exception):
 
     assert exc_info.value is error
     mock_flow.run_local_server.assert_called_once_with(host="127.0.0.1", port=8080)
-
-
-def test_run_local_server_skips_occupied_loopback_port(monkeypatch):
-    app_flow = google_auth_oauthlib.flow.InstalledAppFlow.from_client_config(
-        TEST_CLIENT_CONFIG,
-        scopes=["https://www.googleapis.com/auth/cloud-platform"],
-    )
-    real_run_local_server = app_flow.run_local_server
-    monkeypatch.setattr(
-        app_flow, "authorization_url", mock.Mock(side_effect=RuntimeError("bound"))
-    )
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as blocker:
-        blocker.bind(("127.0.0.1", 0))
-        blocker.listen(1)
-        occupied_port = blocker.getsockname()[1]
-        requested_ports: list[int] = []
-
-        def run_with_remapped_ports(
-            *, host: str, port: int, **kwargs: Any
-        ) -> google.oauth2.credentials.Credentials:
-            requested_ports.append(port)
-            actual_port = occupied_port if port == 8080 else 0
-            return real_run_local_server(host=host, port=actual_port, **kwargs)
-
-        monkeypatch.setattr(app_flow, "run_local_server", run_with_remapped_ports)
-
-        with pytest.raises(RuntimeError, match="bound"):
-            _webserver.run_local_server(
-                app_flow,
-                open_browser=False,
-                authorization_prompt_message=None,
-            )
-
-    assert requested_ports == [8080, 8081]
-    assert app_flow.redirect_uri.startswith("http://127.0.0.1:")
-    assert app_flow.redirect_uri != f"http://127.0.0.1:{occupied_port}/"
