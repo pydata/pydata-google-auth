@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pydata-google-auth"
+version = "1.9.1"
+description = "PyData helpers for authenticating to Google APIs"
+readme = {file = "README.rst", content-type = "text/x-rst"}
+requires-python = ">=3.11"
+license = "BSD-3-Clause"
+license-files = ["LICENSE.txt"]
+authors = [{name = "The PyData Development Team", email = "pydata@googlegroups.com"}]
+keywords = ["data"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Scientific/Engineering",
+]
+# Policy: docs/designs/python_version_policy.md (avoid upper bounds except for
+# verified incompatibilities; mirror lower bounds in testing/constraints-<min>.txt).
+dependencies = [
+    # Direct dependencies
+    "google-auth[requests] >= 2.49.1",
+    "google-auth-oauthlib >= 1.0.0",
+    "oauthlib >= 4.0.1",
+    # Transitive CVE overrides (long-lived; re-check during periodic pip-audit runs)
+    # Parent: google-auth[requests]
+    # Advisories: PYSEC-2023-74, PYSEC-2026-1872, PYSEC-2026-1873, PYSEC-2026-2275
+    # Removal trigger: drop once google-auth[requests] requires >=2.33.0
+    "requests >= 2.33.0",
+    # Parent: requests
+    # Advisories: PYSEC-2023-135, PYSEC-2024-230, PYSEC-2026-4320
+    # Removal trigger: drop once requests requires >=2026.10.18
+    "certifi >= 2026.10.18",
+    # Parent: google-auth
+    # Advisories: PYSEC-2026-3552 and 16 earlier advisories on 38.0.3-49.0.0
+    # Removal trigger: drop once google-auth requires >=50.0.0
+    "cryptography >= 50.0.0",
+    # Parent: requests
+    # Advisories: PYSEC-2024-60, PYSEC-2026-215
+    # Removal trigger: drop once requests requires >=3.15
+    "idna >= 3.15",
+    # Parent: google-auth (via pyasn1-modules)
+    # Advisories: PYSEC-2026-2263, PYSEC-2026-3455..3457, CVE-2026-119194..119197
+    # Removal trigger: drop once pyasn1-modules or google-auth requires >=0.6.5
+    "pyasn1 >= 0.6.5",
+    # Parent: requests
+    # Advisories: PYSEC-2026-4177 and 10 earlier advisories
+    # Removal trigger: drop once requests requires >=2.8.0
+    "urllib3 >= 2.8.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/pydata/pydata-google-auth"
+Repository = "https://github.com/pydata/pydata-google-auth"
+Documentation = "https://pydata-google-auth.readthedocs.io/en/latest/"
+Changelog = "https://pydata-google-auth.readthedocs.io/en/latest/changelog.html"
+
+[tool.setuptools.packages.find]
+include = ["pydata_google_auth*"]

@@ -145,30 +145,8 @@ Install in Development Mode
 It's helpful to install pydata-google-auth in development mode so that you can
 use the library without reinstalling the package after every change.
 
-Conda
-~~~~~
-
-Create a new conda environment and install the necessary dependencies
-
-.. code-block:: shell
-
-   $ conda create -n my-env --channel conda-forge  \
-         google-auth \
-         google-auth-oauthlib \
-         oauthlib \
-         requests
-   $ conda activate my-env
-
-Install pydata-google-auth in development mode
-
-.. code-block:: shell
-
-    $ pip install -e .
-
 Pip & virtualenv
 ~~~~~~~~~~~~~~~~
-
-*Skip this section if you already followed the conda instructions.*
 
 Create a new `virtual
 environment <https://virtualenv.pypa.io/en/stable/userguide/>`__.
@@ -467,5 +445,6 @@ The branch will still exist on GitHub, so to delete it there do::
 Maintainer documentation
 ========================
 
+* `Design documents <https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/README.md>`__
 * `Release procedure <https://github.com/pydata/pydata-google-auth/blob/main/release-procedure.md>`__
 * `Python version support policy <https://github.com/pydata/pydata-google-auth/blob/main/docs/designs/python_version_policy.md>`__
