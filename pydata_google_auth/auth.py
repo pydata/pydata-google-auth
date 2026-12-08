@@ -256,14 +256,19 @@ def get_user_credentials(
     """
     Gets user account credentials.
 
-    This function authenticates using user credentials, by trying to
+    If ``client_id`` and ``client_secret`` are provided, Colab authentication
+    is skipped; cached credentials are reused only if they cover the requested
+    ``scopes`` and match ``client_id``, and otherwise the OAuth 2.0 flow runs
+    with those client credentials. Providing only one of ``client_id`` or
+    ``client_secret`` raises
+    :class:`~pydata_google_auth.exceptions.PyDataCredentialsError`.
 
-    1. Authenticate using ``google.colab.authenticate_user()`` (when
-       ``client_id`` and ``client_secret`` are not specified)
-    2. Load saved credentials from the ``credentials_cache`` (if they match
-       the requested ``scopes`` and ``client_id``)
-    3. Go through the OAuth 2.0 flow (with provided ``client_id`` and
-       ``client_secret``)
+    Otherwise, this function authenticates by trying in order:
+
+    1. Authenticate using ``google.colab.authenticate_user()``
+    2. Load saved credentials from ``credentials_cache`` if they cover the
+       requested ``scopes`` and match the default ``client_id``
+    3. Run the OAuth 2.0 flow with the default client credentials
 
     The default read-write cache attempts to read credentials from a file on
     disk. If these credentials are not found or are invalid, it begins an
