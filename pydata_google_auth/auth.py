@@ -256,12 +256,19 @@ def get_user_credentials(
     """
     Gets user account credentials.
 
-    This function authenticates using user credentials, by trying to
+    If ``client_id`` and ``client_secret`` are provided, Colab authentication
+    is skipped; cached credentials are reused only if they cover the requested
+    ``scopes`` and match ``client_id``, and otherwise the OAuth 2.0 flow runs
+    with those client credentials. Providing only one of ``client_id`` or
+    ``client_secret`` raises
+    :class:`~pydata_google_auth.exceptions.PyDataCredentialsError`.
+
+    Otherwise, this function authenticates by trying in order:
 
     1. Authenticate using ``google.colab.authenticate_user()``
-    2. Load saved credentials from the ``credentials_cache``
-    3. Go through the OAuth 2.0 flow (with provided ``client_id`` and
-       ``client_secret``)
+    2. Load saved credentials from ``credentials_cache`` if they cover the
+       requested ``scopes`` and match the default ``client_id``
+    3. Run the OAuth 2.0 flow with the default client credentials
 
     The default read-write cache attempts to read credentials from a file on
     disk. If these credentials are not found or are invalid, it begins an
@@ -332,18 +339,25 @@ def get_user_credentials(
         If unable to get valid user credentials.
     """
 
-    # Try to authenticate the user with Colab-based credentials, if possible.
-    # The default_project ignored for colab credentials. It's not usually set,
-    # anyway.
-    credentials, _ = get_colab_default_credentials(scopes)
+    if (client_id is None) != (client_secret is None):
+        raise exceptions.PyDataCredentialsError(
+            "Unable to get valid credentials: please provide both "
+            "client_id and client_secret, or neither."
+        )
 
-    # Break early to avoid trying to fetch any other kinds of credentials.
-    # Prefer Colab credentials over any credentials based on the default
-    # client ID.
-    if credentials:
-        # Make sure to exit early since we don't want to try to save these
-        # credentials to a cache file.
-        return credentials
+    if client_id is None and client_secret is None:
+        # Try to authenticate the user with Colab-based credentials, if possible.
+        # The default_project ignored for colab credentials. It's not usually set,
+        # anyway.
+        credentials, _ = get_colab_default_credentials(scopes)
+
+        # Break early to avoid trying to fetch any other kinds of credentials.
+        # Prefer Colab credentials over any credentials based on the default
+        # client ID.
+        if credentials:
+            # Make sure to exit early since we don't want to try to save these
+            # credentials to a cache file.
+            return credentials
 
     if auth_local_webserver is not None:
         use_local_webserver = auth_local_webserver
@@ -374,6 +388,11 @@ valid client_id and/or client_secret."""
             )
 
     credentials = credentials_cache.load()
+    if credentials is not None and (
+        not credentials.has_scopes(scopes)
+        or getattr(credentials, "client_id", None) != client_id
+    ):
+        credentials = None
 
     client_config = {
         "installed": {

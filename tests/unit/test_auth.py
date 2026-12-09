@@ -14,16 +14,49 @@ import requests_oauthlib
 
 from google.oauth2 import service_account
 from pydata_google_auth import exceptions
+import pydata_google_auth.auth
 import pydata_google_auth.cache
 
 
 TEST_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery"
+DRIVE_SCOPE = "https://www.googleapis.com/auth/drive"
 
 
 class FakeCredentials:
     @property
     def valid(self):
         return True
+
+
+class _InMemoryCredentialsCache(pydata_google_auth.cache.CredentialsCache):
+    def __init__(self, credentials=None):
+        self.credentials = credentials
+        self.saved_credentials = []
+
+    def load(self):
+        return self.credentials
+
+    def save(self, credentials):
+        self.credentials = credentials
+        self.saved_credentials.append(credentials)
+
+
+def _make_credentials(
+    scopes=TEST_SCOPES,
+    client_id=pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+    client_secret=pydata_google_auth.auth.DESKTOP_CLIENT_SECRET,
+    token="cached-token",
+    refresh_token="refresh-token",
+):
+    return google.oauth2.credentials.Credentials(
+        token=token,
+        refresh_token=refresh_token,
+        token_uri=pydata_google_auth.auth.GOOGLE_TOKEN_URI,
+        client_id=client_id,
+        client_secret=client_secret,
+        scopes=scopes,
+    )
 
 
 @pytest.fixture
@@ -57,6 +90,8 @@ def test_default_loads_user_credentials(monkeypatch, module_under_test):
 
     mock_cache = mock.create_autospec(cache.CredentialsCache)
     mock_user_credentials = mock.create_autospec(google.oauth2.credentials.Credentials)
+    mock_user_credentials.client_id = module_under_test.DESKTOP_CLIENT_ID
+    mock_user_credentials.has_scopes.return_value = True
     mock_cache.load.return_value = mock_user_credentials
 
     credentials, project = module_under_test.default(
@@ -103,6 +138,8 @@ def test_get_user_credentials_skips_colab_if_no_colab(monkeypatch, module_under_
     )
     credentials_cache = mock.create_autospec(pydata_google_auth.cache.CredentialsCache)
     loaded_credentials = mock.Mock()
+    loaded_credentials.client_id = module_under_test.DESKTOP_CLIENT_ID
+    loaded_credentials.has_scopes.return_value = True
     credentials_cache.load.return_value = loaded_credentials
 
     credentials = module_under_test.get_user_credentials(
@@ -164,6 +201,220 @@ def test_oauth_flow_and_transport_offline_contract(module_under_test):
 
     request = google.auth.transport.requests.Request()
     assert callable(request)
+
+
+def test_get_user_credentials_skips_colab_when_client_credentials_provided(
+    monkeypatch, module_under_test
+):
+    monkeypatch.setattr(
+        module_under_test,
+        "try_colab_auth_import",
+        mock.Mock(side_effect=AssertionError("Colab auth should not be attempted")),
+    )
+    cached_credentials = _make_credentials(
+        scopes=TEST_SCOPES, client_id="custom-client-id"
+    )
+    credentials_cache = _InMemoryCredentialsCache(cached_credentials)
+
+    credentials = module_under_test.get_user_credentials(
+        TEST_SCOPES,
+        client_id="custom-client-id",
+        client_secret="custom-client-secret",
+        credentials_cache=credentials_cache,
+    )
+
+    assert credentials is cached_credentials
+
+
+@pytest.mark.parametrize(
+    "client_id,client_secret",
+    [
+        pytest.param("custom-client-id", None, id="client_id_only"),
+        pytest.param(None, "custom-client-secret", id="client_secret_only"),
+    ],
+)
+def test_get_user_credentials_raises_when_only_one_client_credential_provided(
+    monkeypatch, module_under_test, client_id, client_secret
+):
+    monkeypatch.setattr(
+        module_under_test,
+        "try_colab_auth_import",
+        mock.Mock(side_effect=AssertionError("Colab auth should not be attempted")),
+    )
+
+    with pytest.raises(
+        exceptions.PyDataCredentialsError,
+        match="please provide both client_id and client_secret, or neither",
+    ):
+        module_under_test.get_user_credentials(
+            TEST_SCOPES,
+            client_id=client_id,
+            client_secret=client_secret,
+            credentials_cache=_InMemoryCredentialsCache(),
+        )
+
+
+@pytest.mark.parametrize(
+    "cached_scopes,requested_scopes,client_id,client_secret,cached_client_id",
+    [
+        pytest.param(
+            [BIGQUERY_SCOPE],
+            [BIGQUERY_SCOPE],
+            None,
+            None,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            id="exact_scopes_default_client",
+        ),
+        pytest.param(
+            [BIGQUERY_SCOPE, DRIVE_SCOPE],
+            [BIGQUERY_SCOPE],
+            None,
+            None,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            id="superset_scopes_default_client",
+        ),
+        pytest.param(
+            [BIGQUERY_SCOPE],
+            [BIGQUERY_SCOPE],
+            "custom-client-id",
+            "custom-client-secret",
+            "custom-client-id",
+            id="matching_custom_client_id",
+        ),
+    ],
+)
+def test_get_user_credentials_reuses_matching_cached_credentials(
+    monkeypatch,
+    module_under_test,
+    cached_scopes,
+    requested_scopes,
+    client_id,
+    client_secret,
+    cached_client_id,
+):
+    monkeypatch.setattr(module_under_test, "try_colab_auth_import", lambda: None)
+    monkeypatch.setattr(
+        module_under_test._webserver,
+        "run_local_server",
+        mock.Mock(side_effect=AssertionError("Unexpected OAuth re-authentication")),
+    )
+    cached_credentials = _make_credentials(
+        scopes=cached_scopes, client_id=cached_client_id
+    )
+    credentials_cache = _InMemoryCredentialsCache(cached_credentials)
+
+    credentials = module_under_test.get_user_credentials(
+        requested_scopes,
+        client_id=client_id,
+        client_secret=client_secret,
+        credentials_cache=credentials_cache,
+    )
+
+    assert credentials is cached_credentials
+    assert credentials_cache.saved_credentials == []
+
+
+@pytest.mark.parametrize(
+    "cached_scopes,requested_scopes,client_id,client_secret,cached_client_id,expected_client_id",
+    [
+        pytest.param(
+            [BIGQUERY_SCOPE],
+            TEST_SCOPES,
+            None,
+            None,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            id="narrow_cached_broad_requested",
+        ),
+        pytest.param(
+            TEST_SCOPES,
+            [BIGQUERY_SCOPE],
+            None,
+            None,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            id="cloud_platform_cached_narrow_requested",
+        ),
+        pytest.param(
+            None,
+            [BIGQUERY_SCOPE],
+            None,
+            None,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            id="cached_missing_scopes",
+        ),
+        pytest.param(
+            [BIGQUERY_SCOPE],
+            [BIGQUERY_SCOPE],
+            "custom-client-id",
+            "custom-client-secret",
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            "custom-client-id",
+            id="default_cached_custom_client_requested",
+        ),
+        pytest.param(
+            [BIGQUERY_SCOPE],
+            [BIGQUERY_SCOPE],
+            None,
+            None,
+            "custom-client-id",
+            pydata_google_auth.auth.DESKTOP_CLIENT_ID,
+            id="custom_cached_default_client_requested",
+        ),
+        pytest.param(
+            [BIGQUERY_SCOPE],
+            [BIGQUERY_SCOPE],
+            "client-b",
+            "secret-b",
+            "client-a",
+            "client-b",
+            id="different_custom_client_id",
+        ),
+    ],
+)
+def test_get_user_credentials_reauthenticates_on_cached_credentials_mismatch(
+    monkeypatch,
+    module_under_test,
+    cached_scopes,
+    requested_scopes,
+    client_id,
+    client_secret,
+    cached_client_id,
+    expected_client_id,
+):
+    monkeypatch.setattr(module_under_test, "try_colab_auth_import", lambda: None)
+    cached_credentials = _make_credentials(
+        scopes=cached_scopes, client_id=cached_client_id
+    )
+    fresh_credentials = _make_credentials(
+        scopes=requested_scopes,
+        client_id=expected_client_id,
+        token="fresh-token",
+    )
+    credentials_cache = _InMemoryCredentialsCache(cached_credentials)
+    captured_flows = []
+
+    def fake_run_local_server(app_flow, **kwargs):
+        captured_flows.append(app_flow)
+        return fresh_credentials
+
+    monkeypatch.setattr(
+        module_under_test._webserver, "run_local_server", fake_run_local_server
+    )
+
+    credentials = module_under_test.get_user_credentials(
+        requested_scopes,
+        client_id=client_id,
+        client_secret=client_secret,
+        credentials_cache=credentials_cache,
+    )
+
+    assert credentials is fresh_credentials
+    assert credentials_cache.saved_credentials == [fresh_credentials]
+    assert len(captured_flows) == 1
+    assert captured_flows[0].oauth2session.scope == requested_scopes
+    assert captured_flows[0].client_config["client_id"] == expected_client_id
 
 
 @pytest.mark.parametrize("use_local_webserver", [True, False])
