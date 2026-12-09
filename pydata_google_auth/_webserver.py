@@ -1,89 +1,58 @@
 """Helpers for running a local webserver to receive authorization code."""
 
-import socket
-from contextlib import closing
+import errno
+from typing import Any
+
+import google.oauth2.credentials
+import google_auth_oauthlib.flow
 
 from pydata_google_auth import exceptions
 
 
-LOCALHOST = "localhost"
-DEFAULT_PORTS_TO_TRY = 100
+def _is_port_unavailable_error(exc: OSError) -> bool:
+    """Return whether ``exc`` indicates a bind failure on an unavailable port."""
+    return exc.errno in {errno.EADDRINUSE, errno.EACCES} and exc.filename is None
 
 
-def is_port_open(port):
-    """Check if a port is open on localhost.
+def run_local_server(
+    app_flow: google_auth_oauthlib.flow.InstalledAppFlow,
+    **kwargs: Any,
+) -> google.oauth2.credentials.Credentials:
+    """Run local webserver installed app flow on the first available port.
 
-    Based on StackOverflow answer: https://stackoverflow.com/a/43238489/101923
-
-    Parameters
-    ----------
-    port : int
-        A port to check on localhost.
-
-    Returns
-    -------
-    is_open : bool
-        True if a socket can be opened at the requested port.
-    """
-    with closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as sock:
-        try:
-            sock.bind((LOCALHOST, port))
-            sock.listen(1)
-        except OSError:
-            is_open = False
-        else:
-            is_open = True
-    return is_open
-
-
-def find_open_port(start=8080, stop=None):
-    """Find an open port between ``start`` and ``stop``.
-
-    Parameters
-    ----------
-    start : Optional[int]
-        Beginning of range of ports to try. Defaults to 8080.
-    stop : Optional[int]
-        End of range of ports to try (not including exactly equals ``stop``).
-        This function tries 100 possible ports if no ``stop`` is specified.
-
-    Returns
-    -------
-    Optional[int]
-        ``None`` if no open port is found, otherwise an integer indicating an
-        open port.
-    """
-    if not stop:
-        stop = start + DEFAULT_PORTS_TO_TRY
-
-    for port in range(start, stop):
-        if is_port_open(port):
-            return port
-
-    # No open ports found.
-    return None
-
-
-def run_local_server(app_flow, **kwargs):
-    """Run local webserver installed app flow on some open port.
+    Attempts to bind ``app_flow`` directly to each port from 8080 to 8179,
+    inclusive, on ``127.0.0.1`` without probing the port first, avoiding
+    TOCTOU races between checking a port and starting the server.
 
     Parameters
     ----------
     app_flow : google_auth_oauthlib.flow.InstalledAppFlow
         Installed application flow to fetch user credentials.
+    **kwargs
+        Additional keyword arguments forwarded to
+        ``app_flow.run_local_server``.
 
     Returns
     -------
-    google.auth.credentials.Credentials
+    google.oauth2.credentials.Credentials
         User credentials from installed application flow.
 
     Raises
     ------
     pydata_google_auth.exceptions.PyDataConnectionError
-        If no open port can be found in the range from 8080 to 8089,
-        inclusive.
+        If no port can be bound in the range from 8080 to 8179, inclusive.
     """
-    port = find_open_port()
-    if not port:
-        raise exceptions.PyDataConnectionError("Could not find open port.")
-    return app_flow.run_local_server(host=LOCALHOST, port=port, **kwargs)
+    # Use the IPv4 loopback literal per RFC 8252 Section 7.3 instead of
+    # "localhost" so dual-stack browsers cannot resolve localhost to ::1
+    loopback_ip = "127.0.0.1"
+    last_error: OSError | None = None
+
+    for port in range(8080, 8180):
+        try:
+            return app_flow.run_local_server(host=loopback_ip, port=port, **kwargs)
+        except OSError as exc:
+            if not _is_port_unavailable_error(exc):
+                raise
+            last_error = exc
+
+    raise exceptions.PyDataConnectionError("Could not find open port.") from last_error

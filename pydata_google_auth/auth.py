@@ -107,7 +107,7 @@ def default(
     use_local_webserver : bool, optional
         Use a local webserver for the user authentication
         :class:`google_auth_oauthlib.flow.InstalledAppFlow`. Binds a
-        webserver to an open port on ``localhost`` between 8080 and 8089,
+        webserver to an open port on ``127.0.0.1`` between 8080 and 8179,
         inclusive, to receive authentication token. If not set, defaults to
         ``False``, which requests a token via the console.
     auth_local_webserver : deprecated
@@ -314,7 +314,7 @@ def get_user_credentials(
     use_local_webserver : bool, optional
         Use a local webserver for the user authentication
         :class:`google_auth_oauthlib.flow.InstalledAppFlow`. Binds a
-        webserver to an open port on ``localhost`` between 8080 and 8089,
+        webserver to an open port on ``127.0.0.1`` between 8080 and 8179,
         inclusive, to receive authentication token. If not set, defaults to
         ``False``, which requests a token via the console.
     auth_local_webserver : deprecated
@@ -406,7 +406,7 @@ valid client_id and/or client_secret."""
 
     if credentials is None:
         app_flow = flow.InstalledAppFlow.from_client_config(
-            client_config, scopes=scopes
+            client_config, scopes=scopes, autogenerate_code_verifier=True
         )
 
         try:
@@ -469,7 +469,7 @@ def save_user_credentials(
     use_local_webserver : bool, optional
         Use a local webserver for the user authentication
         :class:`google_auth_oauthlib.flow.InstalledAppFlow`. Binds a
-        webserver to an open port on ``localhost`` between 8080 and 8089,
+        webserver to an open port on ``127.0.0.1`` between 8080 and 8179,
         inclusive, to receive authentication token. If not set, defaults to
         ``False``, which requests a token via the console.
 

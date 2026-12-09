@@ -58,7 +58,8 @@ Saving user credentials with ``login``
                            billing the user (such as BigQuery does).
      --use_local_webserver
                            Use a local webserver for the user authentication.
-                           This starts a webserver on localhost, which allows the
+                           This starts a webserver on 127.0.0.1 with a port
+                           between 8080 and 8179, inclusive, which allows the
                            browser to pass a token directly to the program.
 
 Save credentials with Cloud Platform scope to ``~/keys/google-credentials.json``.

@@ -1,69 +1,111 @@
-import socket
-
+import errno
 from unittest import mock
 
+import google.oauth2.credentials
 import google_auth_oauthlib.flow
 import pytest
+import requests
 
+from pydata_google_auth import _webserver
 from pydata_google_auth import exceptions
 
 
-@pytest.fixture
-def module_under_test():
-    from pydata_google_auth import _webserver
-
-    return _webserver
-
-
-def test_find_open_port_finds_start_port(monkeypatch, module_under_test):
-    monkeypatch.setattr(socket, "socket", mock.create_autospec(socket.socket))
-    port = module_under_test.find_open_port(9999)
-    assert port == 9999
-
-
-def test_find_open_port_finds_stop_port(monkeypatch, module_under_test):
-    socket_instance = mock.create_autospec(socket.socket, instance=True)
-
-    def mock_socket(family, type_):
-        return socket_instance
-
-    monkeypatch.setattr(socket, "socket", mock_socket)
-    socket_instance.listen.side_effect = [OSError] * 99 + [None]
-    port = module_under_test.find_open_port(9000, stop=9100)
-    assert port == 9099
-
-
-def test_find_open_port_returns_none(monkeypatch, module_under_test):
-    socket_instance = mock.create_autospec(socket.socket, instance=True)
-
-    def mock_socket(family, type_):
-        return socket_instance
-
-    monkeypatch.setattr(socket, "socket", mock_socket)
-    socket_instance.listen.side_effect = OSError
-    port = module_under_test.find_open_port(9000)
-    assert port is None
-    socket_instance.listen.assert_has_calls(mock.call(1) for _ in range(100))
-
-
-def test_run_local_server_calls_flow(monkeypatch, module_under_test):
+def test_run_local_server_binds_first_port_and_forwards_kwargs():
+    expected_credentials = mock.create_autospec(
+        google.oauth2.credentials.Credentials, instance=True
+    )
     mock_flow = mock.create_autospec(
         google_auth_oauthlib.flow.InstalledAppFlow, instance=True
     )
-    module_under_test.run_local_server(mock_flow)
-    mock_flow.run_local_server.assert_called_once_with(host="localhost", port=mock.ANY)
+    mock_flow.run_local_server.return_value = expected_credentials
+
+    credentials = _webserver.run_local_server(mock_flow, prompt="consent")
+
+    assert credentials is expected_credentials
+    mock_flow.run_local_server.assert_called_once_with(
+        host="127.0.0.1", port=8080, prompt="consent"
+    )
 
 
-def test_run_local_server_raises_connectionerror(monkeypatch, module_under_test):
-    def mock_find_open_port():
-        return None
-
-    monkeypatch.setattr(module_under_test, "find_open_port", mock_find_open_port)
+@pytest.mark.parametrize(
+    "bind_error",
+    [
+        OSError(errno.EADDRINUSE, "Address already in use"),
+        PermissionError(errno.EACCES, "Permission denied"),
+    ],
+)
+def test_run_local_server_retries_on_port_unavailable_error(bind_error: OSError):
+    expected_credentials = mock.create_autospec(
+        google.oauth2.credentials.Credentials, instance=True
+    )
     mock_flow = mock.create_autospec(
         google_auth_oauthlib.flow.InstalledAppFlow, instance=True
     )
+    mock_flow.run_local_server.side_effect = [bind_error, expected_credentials]
 
-    with pytest.raises(exceptions.PyDataConnectionError):
-        module_under_test.run_local_server(mock_flow)
+    credentials = _webserver.run_local_server(mock_flow)
 
-    mock_flow.run_local_server.assert_not_called()
+    assert credentials is expected_credentials
+    assert mock_flow.run_local_server.call_args_list == [
+        mock.call(host="127.0.0.1", port=8080),
+        mock.call(host="127.0.0.1", port=8081),
+    ]
+
+
+def test_run_local_server_binds_last_port_in_range():
+    expected_credentials = mock.create_autospec(
+        google.oauth2.credentials.Credentials, instance=True
+    )
+    mock_flow = mock.create_autospec(
+        google_auth_oauthlib.flow.InstalledAppFlow, instance=True
+    )
+    mock_flow.run_local_server.side_effect = [
+        OSError(errno.EADDRINUSE, "Address already in use")
+    ] * 99 + [expected_credentials]
+
+    credentials = _webserver.run_local_server(mock_flow)
+
+    assert credentials is expected_credentials
+    assert mock_flow.run_local_server.call_count == 100
+    assert mock_flow.run_local_server.call_args == mock.call(
+        host="127.0.0.1", port=8179
+    )
+
+
+def test_run_local_server_raises_when_all_ports_unavailable():
+    bind_error = OSError(errno.EADDRINUSE, "Address already in use")
+    mock_flow = mock.create_autospec(
+        google_auth_oauthlib.flow.InstalledAppFlow, instance=True
+    )
+    mock_flow.run_local_server.side_effect = bind_error
+
+    with pytest.raises(exceptions.PyDataConnectionError) as exc_info:
+        _webserver.run_local_server(mock_flow)
+
+    assert exc_info.value.__cause__ is bind_error
+    assert mock_flow.run_local_server.call_args_list == [
+        mock.call(host="127.0.0.1", port=port) for port in range(8080, 8180)
+    ]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError(errno.EADDRNOTAVAIL, "Cannot assign requested address"),
+        PermissionError(errno.EACCES, "Permission denied", "/etc/ssl/certs/ca.pem"),
+        requests.exceptions.ConnectionError("token exchange failed"),
+        OSError("unexpected error without errno"),
+        RuntimeError("unexpected non-OS error"),
+    ],
+)
+def test_run_local_server_propagates_non_port_bind_errors(error: Exception):
+    mock_flow = mock.create_autospec(
+        google_auth_oauthlib.flow.InstalledAppFlow, instance=True
+    )
+    mock_flow.run_local_server.side_effect = error
+
+    with pytest.raises(type(error)) as exc_info:
+        _webserver.run_local_server(mock_flow)
+
+    assert exc_info.value is error
+    mock_flow.run_local_server.assert_called_once_with(host="127.0.0.1", port=8080)
