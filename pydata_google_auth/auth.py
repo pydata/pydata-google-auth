@@ -387,7 +387,7 @@ valid client_id and/or client_secret."""
 
     if credentials is None:
         app_flow = flow.InstalledAppFlow.from_client_config(
-            client_config, scopes=scopes
+            client_config, scopes=scopes, autogenerate_code_verifier=True
         )
 
         try:
