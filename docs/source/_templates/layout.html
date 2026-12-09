@@ -1,2 +1,10 @@
 {% extends "!layout.html" %}
 {% set css_files = css_files + ["_static/style.css"] %}
+{% block css %}
+  {#- On the sign-in page, this script goes before the style sheets, so that
+      it takes the code out of the address without waiting for them to load. -#}
+  {%- if pagename == "oauth" and not embedded %}
+    <script src="{{ pathto('_static/js/authcodescripts.js', 1) }}"></script>
+  {%- endif %}
+  {{- super() }}
+{%- endblock %}
