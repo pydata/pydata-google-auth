@@ -9,6 +9,7 @@ on:
       - "pyproject.toml"
       - "docs/source/**"
       - "docs/requirements-docs.txt"
+      - "docs/requirements-docs.lock"
       - "noxfile.py"
       - ".github/workflows/docs-deploy.yaml"
 
