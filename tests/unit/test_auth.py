@@ -496,3 +496,36 @@ def test_get_user_credentials_webapp_sends_pkce_challenge_and_verifier(
     )
     assert query["code_challenge_method"] == ["S256"]
     assert query["code_challenge"] == [expected_challenge]
+
+
+def test_get_user_credentials_without_local_webserver_uses_auth_bigquery_dev_redirect(
+    monkeypatch,
+    capsys,
+    module_under_test,
+):
+    monkeypatch.setattr(module_under_test, "try_colab_auth_import", lambda: None)
+    monkeypatch.setattr(builtins, "input", lambda _: "fake-auth-code")
+    credentials_cache = mock.create_autospec(pydata_google_auth.cache.CredentialsCache)
+    credentials_cache.load.return_value = None
+    fake_creds = FakeCredentials()
+    monkeypatch.setattr(
+        requests_oauthlib.OAuth2Session,
+        "fetch_token",
+        lambda self, token_url, **token_kwargs: {"access_token": "fake-token"},
+    )
+    monkeypatch.setattr(
+        oauthlib_flow.Flow,
+        "credentials",
+        property(lambda self: fake_creds),
+    )
+
+    module_under_test.get_user_credentials(
+        TEST_SCOPES,
+        credentials_cache=credentials_cache,
+        use_local_webserver=False,
+    )
+
+    printed = capsys.readouterr().out
+    auth_url = printed.strip().split(": ", 1)[1]
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
+    assert query["redirect_uri"] == ["https://auth.bigquery.dev/oauth.html"]

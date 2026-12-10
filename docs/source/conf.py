@@ -129,6 +129,13 @@ todo_include_todos = False
 # a list of builtin themes.
 html_theme = "alabaster"
 
+# Pass READTHEDOCS environment variable to Jinja templates
+html_context = globals().get("html_context", {})
+html_context["READTHEDOCS"] = os.environ.get("READTHEDOCS", "").lower() in (
+    "true",
+    "1",
+)
+
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
 # documentation.
@@ -242,6 +249,8 @@ html_static_path = ["_static"]
 
 # Output file base name for HTML help builder.
 htmlhelp_basename = "pydata-google-authdoc"
+
+html_baseurl = "https://auth.bigquery.dev/"
 
 # -- Options for LaTeX output ---------------------------------------------
 

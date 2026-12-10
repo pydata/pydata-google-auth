@@ -46,7 +46,7 @@ authenticate to Google APIs with user credentials.
     from google.cloud import bigquery
     client = bigquery.Client(project='YOUR-PROJECT-ID', credentials=credentials)
 
-See the `pydata-google-auth documentation <https://pydata-google-auth.readthedocs.io/>`_ for more details.
+See the `pydata-google-auth documentation <https://auth.bigquery.dev/>`_ for more details.
 
 .. |Build Status| image:: https://circleci.com/gh/pydata/pydata-google-auth/tree/master.svg?style=svg
    :target: https://circleci.com/gh/pydata/pydata-google-auth/tree/master

@@ -40,6 +40,11 @@ redirects your browser to the :ref:`oauth-sign-in` page hosted on Read the Docs
 with the authorization code in the URL, exposing the code to Read the Docs. To
 avoid this, keep ``use_local_webserver=True`` or pass your own
 ``redirect_uri``, ``client_id``, and ``client_secret``.
+redirects your browser to the :ref:`oauth-sign-in` page at
+``https://auth.bigquery.dev/oauth.html`` (hosted on GitHub Pages) with the
+authorization code in the URL, exposing the code to GitHub Pages. To avoid
+this, keep ``use_local_webserver=True`` or pass your own ``redirect_uri``,
+``client_id``, and ``client_secret``.
 
 Policies for application authors
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
