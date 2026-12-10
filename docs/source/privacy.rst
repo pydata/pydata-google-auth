@@ -36,10 +36,6 @@ default ``use_local_webserver=True``, no user data is shared with PyData,
 NumFocus, or any other servers.
 
 When ``use_local_webserver=False`` and no ``redirect_uri`` is provided, Google
-redirects your browser to the :ref:`oauth-sign-in` page hosted on Read the Docs
-with the authorization code in the URL, exposing the code to Read the Docs. To
-avoid this, keep ``use_local_webserver=True`` or pass your own
-``redirect_uri``, ``client_id``, and ``client_secret``.
 redirects your browser to the :ref:`oauth-sign-in` page at
 ``https://auth.bigquery.dev/oauth.html`` (hosted on GitHub Pages) with the
 authorization code in the URL, exposing the code to GitHub Pages. To avoid
@@ -53,4 +49,4 @@ Do not use the default client ID when using the pydata-google-auth library
 from an application, library, or tool. Per the `Google User Data Policy
 <https://developers.google.com/terms/api-services-user-data-policy>`_, your
 application must accurately represent itself when authenticating to Google
-API servcies.
+API services.
