@@ -6,6 +6,11 @@ Changelog
 Unreleased
 ----------
 
+.. _changelog-1.10.0:
+
+1.10.0 / (2026-12-14)
+---------------------
+
 - Drop support for Python 3.9 and 3.10; add support for Python 3.14 and 3.15 (:issue:`99`)
 - Declare ``google-auth[requests]`` and ``oauthlib`` explicitly and drop ``<3.0dev`` upper bound on ``google-auth`` (:issue:`99`)
 - Raise minimum dependency bounds (``google-auth >= 2.49.1``, ``google-auth-oauthlib >= 1.0.0``, ``oauthlib >= 4.0.1``) and add CVE-motivated transitive floors (``requests >= 2.33.0``, ``certifi >= 2026.10.18``, ``cryptography >= 50.0.0``, ``idna >= 3.15``, ``pyasn1 >= 0.6.5``, ``urllib3 >= 2.8.0``) (:issue:`99`)
@@ -44,7 +49,7 @@ Unreleased
 1.8.1 / (2023-07-10)
 --------------------
 
-- If any exception occurs during Google Colab authentication, fallback to 
+- If any exception occurs during Google Colab authentication, fallback to
   the Google Application Default Credentials flow. (:issue:`71`)
 
 .. _changelog-1.8.0:
@@ -61,7 +66,7 @@ Unreleased
 1.7.0 / (2023-02-07)
 --------------------
 
-- Reissue of the library with the changes from 1.6.0 but with a new 
+- Reissue of the library with the changes from 1.6.0 but with a new
   version number due to a conflict in releases.
 
 .. _changelog-1.6.0:
