@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pydata-google-auth"
-version = "1.9.1"
+version = "1.10.0"
 description = "PyData helpers for authenticating to Google APIs"
 readme = {file = "README.rst", content-type = "text/x-rst"}
 requires-python = ">=3.11"
