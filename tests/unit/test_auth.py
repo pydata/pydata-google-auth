@@ -176,6 +176,45 @@ def test_load_service_account_credentials_raises_when_file_doesnt_exist(
         module_under_test.load_service_account_credentials("path/not/found.json")
 
 
+@pytest.mark.parametrize(
+    "contents",
+    [
+        pytest.param("{}", id="missing_fields"),
+        pytest.param(
+            '{"refresh_token": "r", "client_id": "c", '
+            '"client_secret": "s", "scopes": 123}',
+            id="invalid_scopes",
+        ),
+        pytest.param("[]", id="non_dict_list"),
+    ],
+)
+def test_load_user_credentials_raises_for_malformed_json(
+    tmp_path, module_under_test, contents
+):
+    creds_path = tmp_path / "creds.json"
+    creds_path.write_text(contents)
+
+    with pytest.raises(exceptions.PyDataCredentialsError):
+        module_under_test.load_user_credentials(str(creds_path))
+
+
+@pytest.mark.parametrize(
+    "contents",
+    [
+        pytest.param("{}", id="missing_fields"),
+        pytest.param("[]", id="non_dict_list"),
+    ],
+)
+def test_load_service_account_credentials_raises_for_malformed_json(
+    tmp_path, module_under_test, contents
+):
+    creds_path = tmp_path / "creds.json"
+    creds_path.write_text(contents)
+
+    with pytest.raises(exceptions.PyDataCredentialsError):
+        module_under_test.load_service_account_credentials(str(creds_path))
+
+
 def test_oauth_flow_and_transport_offline_contract(module_under_test):
     import google.auth.transport.requests
     from google_auth_oauthlib import flow

@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 _DIRNAME = "pydata"
 _FILENAME = "pydata_google_credentials.json"
+_GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
 
 
 def _get_default_credentials_path(credentials_dirname, credentials_filename):
@@ -41,12 +42,26 @@ def _get_default_credentials_path(credentials_dirname, credentials_filename):
     return os.path.join(config_path, credentials_filename)
 
 
+def _is_credentials_dict(credentials_json):
+    """Return whether ``credentials_json`` is a JSON object mapping."""
+    if isinstance(credentials_json, dict):
+        return True
+    logger.debug("Invalid credentials format: expected a JSON object.")
+    return False
+
+
 def _load_user_credentials_from_info(credentials_json):
+    if not _is_credentials_dict(credentials_json):
+        return None
+
     credentials = google.oauth2.credentials.Credentials(
         token=credentials_json.get("access_token"),
         refresh_token=credentials_json.get("refresh_token"),
         id_token=credentials_json.get("id_token"),
-        token_uri=credentials_json.get("token_uri"),
+        # Always override token_uri to match google-auth's
+        # from_authorized_user_info() and avoid sending tokens to an
+        # arbitrary endpoint specified in the JSON file.
+        token_uri=_GOOGLE_TOKEN_URI,
         client_id=credentials_json.get("client_id"),
         client_secret=credentials_json.get("client_secret"),
         scopes=credentials_json.get("scopes"),
@@ -56,8 +71,14 @@ def _load_user_credentials_from_info(credentials_json):
         request = google.auth.transport.requests.Request()
         try:
             credentials.refresh(request)
-        except google.auth.exceptions.RefreshError:
-            # Credentials could be expired or revoked. Try to reauthorize.
+        except (
+            google.auth.exceptions.RefreshError,
+            ValueError,
+            KeyError,
+            TypeError,
+        ) as exc:
+            # Credentials could be expired, revoked, or malformed. Try to reauthorize.
+            logger.debug("Error refreshing credentials: {}".format(str(exc)))
             return None
 
     return credentials
@@ -253,9 +274,17 @@ def _load_service_account_credentials_from_file(credentials_path, **kwargs):
 
 
 def _load_service_account_credentials_from_info(credentials_json, **kwargs):
-    credentials = service_account.Credentials.from_service_account_info(
-        credentials_json, **kwargs
-    )
+    if not _is_credentials_dict(credentials_json):
+        return None
+
+    try:
+        credentials = service_account.Credentials.from_service_account_info(
+            credentials_json, **kwargs
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.debug("Error loading credentials: {}".format(str(exc)))
+        return None
+
     if not credentials.valid:
         request = google.auth.transport.requests.Request()
         try:

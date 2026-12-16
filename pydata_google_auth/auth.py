@@ -29,7 +29,7 @@ WEBAPP_CLIENT_ID = (
 WEBAPP_CLIENT_SECRET = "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"
 
 GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
-GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
+GOOGLE_TOKEN_URI = cache._GOOGLE_TOKEN_URI
 
 AUTH_URI_KWARGS = {
     # Ensure that we get a refresh token by telling Google we want to assume
@@ -571,6 +571,17 @@ def load_user_credentials(path):
 def load_service_account_credentials(path, scopes=None):
     """
     Gets service account credentials from JSON file at ``path``.
+
+    .. warning::
+        Important: If you accept a credential configuration (credential JSON/File/Stream)
+        from an external source for authentication to Google Cloud Platform, you must
+        validate it before providing it to any Google API or client library. Providing an
+        unvalidated credential configuration to Google APIs or libraries can compromise
+        the security of your systems and data. For more information, refer to
+        `Validate credential configurations from external sources`_.
+
+    .. _Validate credential configurations from external sources:
+        https://cloud.google.com/docs/authentication/external/externally-sourced-credentials
 
     Parameters
     ----------
