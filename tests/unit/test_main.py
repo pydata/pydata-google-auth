@@ -121,6 +121,8 @@ def test_load_client_secrets_raises_on_unparseable_file(tmp_path, raw_bytes):
         cli.load_client_secrets(str(secrets_path))
 
     assert "super-secret-value" not in str(exc_info.value)
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__context__ is None
 
 
 @pytest.mark.parametrize(
@@ -429,9 +431,11 @@ def test_main_login_rejects_client_secrets_file_combined_with_inline_flags(
         )
 
     assert exc_info.value.code == 2
+    stderr = capsys.readouterr().err
+    assert "usage: python -m pydata_google_auth login" in stderr
     assert (
         "--client-secrets-file cannot be used with --client_id or --client_secret."
-        in capsys.readouterr().err
+        in stderr
     )
     save_mock.assert_not_called()
 

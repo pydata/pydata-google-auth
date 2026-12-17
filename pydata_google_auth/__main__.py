@@ -11,6 +11,9 @@ from . import exceptions
 
 
 _MAX_CLIENT_SECRETS_FILE_BYTES = 1024 * 1024  # 1 MB
+_CONFLICTING_CLIENT_ARGS_ERROR = (
+    "--client-secrets-file cannot be used with --client_id or --client_secret."
+)
 
 LOGIN_HELP = (
     "Login to Google and save user credentials as a JSON file to use as "
@@ -41,9 +44,12 @@ LOGIN_CLIENT_SECRET_HELP = (
 )
 LOGIN_CLIENT_SECRETS_FILE_HELP = (
     "(Optional, but recommended) Path to a Google OAuth 2.0 client secrets "
-    "JSON file (containing an 'installed' or 'web' section with 'client_id' "
-    "and 'client_secret') to authenticate with an application other than the "
-    "default (PyData Auth). Cannot be used with --client_id or "
+    "JSON file (containing an 'installed' or 'web' section) to authenticate "
+    "with an application other than the default (PyData Auth). Only "
+    "'client_id' and 'client_secret' are read from the file; other fields "
+    "such as 'redirect_uris' are ignored (use a Desktop/'installed' client "
+    "for the default local webserver flow, or pre-register the redirect URI "
+    "on your OAuth client). Cannot be used with --client_id or "
     "--client_secret."
 )
 LOGIN_USE_LOCAL_WEBSERVER_HELP = (
@@ -126,23 +132,30 @@ def load_client_secrets(path: str) -> tuple[str, str]:
 
     try:
         data = json.loads(raw_bytes.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise exceptions.PyDataCredentialsError(
-            f"Could not parse client secrets file {path!r} as valid JSON."
-        ) from exc
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        # Raise the exception right below and outside the try block so that
+        # the file content is not displayed in the stack trace.
+        pass
+    else:
+        return _extract_client_id_and_secret(data)
 
-    return _extract_client_id_and_secret(data)
+    raise exceptions.PyDataCredentialsError(
+        f"Could not parse client secrets file {path!r} as valid JSON."
+    )
+
+
+def _has_conflicting_client_args(args: argparse.Namespace) -> bool:
+    return args.client_secrets_file is not None and (
+        args.client_id is not None or args.client_secret is not None
+    )
 
 
 def resolve_client_credentials(
     args: argparse.Namespace,
 ) -> tuple[str | None, str | None]:
+    if _has_conflicting_client_args(args):
+        raise exceptions.PyDataCredentialsError(_CONFLICTING_CLIENT_ARGS_ERROR)
     if args.client_secrets_file is not None:
-        if args.client_id is not None or args.client_secret is not None:
-            raise exceptions.PyDataCredentialsError(
-                "--client-secrets-file cannot be used with --client_id or "
-                "--client_secret."
-            )
         return load_client_secrets(args.client_secrets_file)
     return args.client_id, args.client_secret
 
@@ -191,7 +204,7 @@ def _add_login_arguments(login_parser: argparse.ArgumentParser) -> None:
     )
 
 
-def build_parser() -> argparse.ArgumentParser:
+def _build_parsers() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
     parser = argparse.ArgumentParser(
         prog="python -m pydata_google_auth",
         description="Manage credentials for Google APIs.",
@@ -211,20 +224,15 @@ def build_parser() -> argparse.ArgumentParser:
         "credentials_path", help="Path of credentials JSON file."
     )
 
-    return parser
+    return parser, login_parser
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    parser = build_parser()
+    parser, login_parser = _build_parsers()
     args = parser.parse_args(argv)
     if args.command == "login":
-        if args.client_secrets_file is not None and (
-            args.client_id is not None or args.client_secret is not None
-        ):
-            parser.error(
-                "--client-secrets-file cannot be used with --client_id or "
-                "--client_secret."
-            )
+        if _has_conflicting_client_args(args):
+            login_parser.error(_CONFLICTING_CLIENT_ARGS_ERROR)
         login(args)
     elif args.command == "print-token":
         print_token(args)

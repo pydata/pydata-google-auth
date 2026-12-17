@@ -63,10 +63,14 @@ Saving user credentials with ``login``
      --client-secrets-file CLIENT_SECRETS_FILE
                            (Optional, but recommended) Path to a Google OAuth 2.0
                            client secrets JSON file (containing an 'installed' or
-                           'web' section with 'client_id' and 'client_secret') to
-                           authenticate with an application other than the
-                           default (PyData Auth). Cannot be used with --client_id
-                           or --client_secret.
+                           'web' section) to authenticate with an application
+                           other than the default (PyData Auth). Only 'client_id'
+                           and 'client_secret' are read from the file; other
+                           fields such as 'redirect_uris' are ignored (use a
+                           Desktop/'installed' client for the default local
+                           webserver flow, or pre-register the redirect URI on
+                           your OAuth client). Cannot be used with --client_id or
+                           --client_secret.
      --use_local_webserver
                            Ignored. Defaults to true. To disable, set
                            --nouse_local_webserver option.
@@ -89,6 +93,14 @@ passing ``--client_id`` and ``--client_secret`` on the command line.
 
    python -m pydata_google_auth login ~/keys/google-credentials.json \
        --client-secrets-file ~/keys/client-secrets.json
+
+.. note::
+
+   Only ``client_id`` and ``client_secret`` are read from the client secrets
+   JSON file; other fields such as ``redirect_uris`` are ignored. Use a
+   Desktop (``installed``) OAuth client for the default local webserver flow,
+   or ensure the redirect URI used by ``pydata-google-auth`` is pre-registered
+   on your OAuth client.
 
 Loading user credentials with ``print-token``
 ---------------------------------------------
