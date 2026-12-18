@@ -393,3 +393,65 @@ def test_WriteOnlyCredentialsCache_sets_path(module_under_test):
     parts = path.split(os.sep)
     assert parts[-2] == "dirtest"
     assert parts[-1] == "filetest.json"
+
+
+def test__load_user_credentials_from_info_overrides_token_uri(
+    module_under_test, monkeypatch
+):
+    credentials_info = {
+        "refresh_token": "refresh-token",
+        "token_uri": "https://attacker.example/token",
+        "client_id": "client-id",
+        "client_secret": "client-secret",
+        "scopes": ["https://www.googleapis.com/auth/bigquery"],
+    }
+    monkeypatch.setattr(
+        google.oauth2.credentials.Credentials, "refresh", lambda self, request: None
+    )
+
+    credentials = module_under_test._load_user_credentials_from_info(credentials_info)
+
+    assert credentials.token_uri == "https://oauth2.googleapis.com/token"
+
+
+@pytest.mark.parametrize(
+    "credentials_info",
+    [
+        pytest.param({}, id="missing_fields"),
+        pytest.param(
+            {
+                "refresh_token": "refresh-token",
+                "client_id": "client-id",
+                "client_secret": "client-secret",
+                "scopes": 123,
+            },
+            id="invalid_scopes",
+        ),
+        pytest.param([], id="list"),
+        pytest.param("not-a-dict", id="string"),
+        pytest.param(None, id="null"),
+    ],
+)
+def test__load_user_credentials_from_info_returns_none_for_invalid_json(
+    module_under_test, credentials_info
+):
+    credentials = module_under_test._load_user_credentials_from_info(credentials_info)
+
+    assert credentials is None
+
+
+@pytest.mark.parametrize(
+    "credentials_info",
+    [
+        pytest.param({}, id="missing_fields"),
+        pytest.param([], id="non_dict_list"),
+    ],
+)
+def test__load_service_account_credentials_from_info_returns_none_for_invalid_json(
+    module_under_test, credentials_info
+):
+    credentials = module_under_test._load_service_account_credentials_from_info(
+        credentials_info
+    )
+
+    assert credentials is None
