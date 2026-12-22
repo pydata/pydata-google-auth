@@ -3,6 +3,8 @@ from unittest import mock
 import base64
 import builtins
 import hashlib
+import inspect
+import re
 import urllib.parse
 
 import google.auth
@@ -568,3 +570,24 @@ def test_get_user_credentials_without_local_webserver_uses_auth_bigquery_dev_red
     auth_url = printed.strip().split(": ", 1)[1]
     query = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
     assert query["redirect_uri"] == ["https://auth.bigquery.dev/oauth.html"]
+
+
+@pytest.mark.parametrize(
+    "func_name",
+    ["default", "get_user_credentials", "save_user_credentials"],
+)
+def test_use_local_webserver_docstring_matches_default(module_under_test, func_name):
+    func = getattr(module_under_test, func_name)
+    default = inspect.signature(func).parameters["use_local_webserver"].default
+    assert default is True
+
+    doc = inspect.getdoc(func)
+    match = re.search(
+        r"use_local_webserver\s*:.*?(?=\n\s*\w+\s*:|\n\s*Returns\s*\n)",
+        doc,
+        re.DOTALL,
+    )
+    assert match is not None
+    param_doc = " ".join(match.group(0).split())
+    assert f"defaults to ``{default}``" in param_doc
+    assert "defaults to ``False``" not in param_doc
